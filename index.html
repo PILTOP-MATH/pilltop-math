@@ -366,18 +366,46 @@ async function mfPageLines(doc,n){const page=await doc.getPage(n),content=await 
 // PDF 텍스트가 한 줄로 합쳐지거나 순서가 달라도 학원 열의 점수만 선택합니다.
 async function mfExtractAcademyAverage(doc){
  const page=await doc.getPage(2), content=await page.getTextContent();
- const items=content.items.filter(i=>i.str?.trim()).map(i=>({text:i.str.trim(),x:i.transform[4],y:i.transform[5]}));
- const anchors=items.filter(i=>i.text.replace(/\s/g,'')==='학원');
- const values=items.filter(i=>/^\d+(?:\.\d+)?\s*점$/.test(i.text));
- for(const anchor of anchors){
-  const candidates=values.filter(v=>anchor.y-v.y>5&&anchor.y-v.y<85&&Math.abs(v.x-anchor.x)<75)
-   .sort((a,b)=>Math.abs((a.x-anchor.x)-15)-Math.abs((b.x-anchor.x)-15)||Math.abs((anchor.y-a.y)-28)-Math.abs((anchor.y-b.y)-28));
-  if(candidates.length){const value=Number(candidates[0].text.replace(/\s*점$/,''));if(Number.isFinite(value)&&value>=0&&value<=100)return value}
+ const tokens=content.items.filter(i=>String(i.str||'').trim()).map(i=>({
+  text:String(i.str).trim(),x:Number(i.transform[4]),y:Number(i.transform[5]),width:Number(i.width||0)
+ }));
+ // PDF.js may split '81.6점' into '81.6' and '점', and may split '학원' as well.
+ // Group by baseline and reconstruct each visual row from left to right.
+ const rows=[];
+ for(const t of [...tokens].sort((a,b)=>b.y-a.y||a.x-b.x)){
+  let row=rows.find(r=>Math.abs(r.y-t.y)<5);
+  if(!row){row={y:t.y,items:[]};rows.push(row)}
+  row.items.push(t);
  }
- // 위치 정보를 못 읽는 변형 PDF: 원본 텍스트 항목의 순서에서 학원 전체 평균을 찾습니다.
- const raw=content.items.map(i=>i.str||'').join(' ').replace(/\s+/g,' ');
- const match=raw.match(/학원\s*전체\s*평균\s*(\d+(?:\.\d+)?)\s*점/);
- return match?Number(match[1]):null;
+ rows.forEach(r=>{r.items.sort((a,b)=>a.x-b.x);r.text=r.items.map(t=>t.text).join(' ')});
+ const averageRows=rows.filter(r=>/전체\s*평균|전\s*체\s*평\s*균/.test(r.text));
+ // '전국 / 학원 / 학년' are laid out in three columns. Find the middle
+ // '학원' column using its header, or the middle of three average values.
+ const academyHeader=rows.flatMap(r=>r.items).find(t=>t.text.replace(/\s/g,'')==='학원');
+ const scoreTokens=rows.flatMap(r=>r.items).filter(t=>/\d+(?:\.\d+)?/.test(t.text));
+ const scoreOf=t=>{const m=t.text.match(/(?:^|\D)(\d{1,3}(?:\.\d+)?)(?=\s*점|$)/);return m?Number(m[1]):null};
+ const plausible=t=>{const n=scoreOf(t);return n!==null&&n>=0&&n<=100};
+ // Prefer the row immediately below the '전체 평균' row. Don't assume
+ // the coordinate's Y direction, because different PDF engines differ.
+ for(const avgRow of averageRows){
+  const candidates=scoreTokens.filter(t=>plausible(t)&&Math.abs(t.y-avgRow.y)<35&&Math.abs(t.y-avgRow.y)>2);
+  const three=candidates.sort((a,b)=>a.x-b.x);
+  if(three.length>=3){
+   if(academyHeader){const mid=[...three].sort((a,b)=>Math.abs(a.x-academyHeader.x)-Math.abs(b.x-academyHeader.x))[0];if(mid)return {value:scoreOf(mid),debug:''}}
+   return {value:scoreOf(three[Math.floor(three.length/2)]),debug:''};
+  }
+ }
+ if(academyHeader){
+  const nearby=scoreTokens.filter(t=>plausible(t)&&Math.abs(t.x-academyHeader.x)<75&&Math.abs(t.y-academyHeader.y)<85&&Math.abs(t.y-academyHeader.y)>5)
+   .sort((a,b)=>Math.abs(a.y-academyHeader.y)-Math.abs(b.y-academyHeader.y));
+  if(nearby.length)return {value:scoreOf(nearby[0]),debug:''};
+ }
+ // Last fallback: full text in natural reading order (often a separate item per word).
+ const raw=content.items.map(i=>String(i.str||'')).join(' ').replace(/\s+/g,' ');
+ const match=raw.match(/학\s*원\s*전\s*체\s*평\s*균\s*(\d+(?:\.\d+)?)\s*점?/);
+ if(match)return {value:Number(match[1]),debug:''};
+ const debug=rows.filter(r=>/학\s*원|평\s*균|81|96|점/.test(r.text)).slice(0,18).map(r=>r.text).join(' / ');
+ return {value:null,debug:debug||raw.slice(0,450)};
 }
 function mfExtract(lines1,lines2){
  const first=lines1.join('\n'),second=lines2.join('\n');
@@ -404,8 +432,8 @@ function mfExtract(lines1,lines2){
  }
  return {name:name.replace(/\s/g,''),score,reportedClass,academyAverage,grade:null};
 }
-async function mfReadFiles(files){if(!files?.length)return;const status=$('mfStatus');if(status)status.textContent='PDF 분석 중...';mfState.items=[];mfState.busy=true;mfRender();try{await mfLoadPdfJs();for(const file of Array.from(files)){try{if(!/\.pdf$/i.test(file.name))throw Error('PDF 파일이 아닙니다.');const data=new Uint8Array(await file.arrayBuffer());const doc=await window.pdfjsLib.getDocument({data}).promise;if(doc.numPages<2)throw Error('2페이지 이상의 매쓰플랫 리포트가 아닙니다.');const [p1,p2]=await Promise.all([mfPageLines(doc,1),mfPageLines(doc,2)]);const parsed=mfExtract(p1,p2);const positionedAverage=await mfExtractAcademyAverage(doc);if(positionedAverage!==null)parsed.academyAverage=positionedAverage;if(!parsed.reportedClass){const fileClass=file.name.match(/(?:초|중|고)\s*\d\s*[-－–]\s*\d\s*반/);if(fileClass)parsed.reportedClass=fileClass[0]}const matches=students.filter(s=>s.name.replace(/\s/g,'')===parsed.name);mfState.items.push({file:file.name,...parsed,studentId:matches.length===1?matches[0].id:'',classId:classes.find(c=>c.name.replace(/\s/g,'').replace(/[－–]/g,'-')===parsed.reportedClass.replace(/\s/g,'').replace(/[－–]/g,'-'))?.id||'',error:parsed.score===null?'점수를 추출하지 못했습니다. 직접 입력해 주세요.':!parsed.name?'학생명을 찾지 못했습니다.':''});await doc.destroy()}catch(e){mfState.items.push({file:file.name,name:'',score:null,studentId:'',reportedClass:'',error:e.message})}}}catch(e){if(status)status.textContent='분석 실패: '+e.message}finally{mfState.busy=false;mfRender()}}
-function mfRender(){const box=$('mfPreview'),status=$('mfStatus'),btn=$('mfSave');if(!box)return;const items=mfState.items;status.textContent=mfState.busy?'PDF 분석 중...':items.length?`${items.length}개 파일 분석 완료 · 학생과 점수를 확인해 주세요.`:'파일을 선택해 주세요.';box.innerHTML=items.length?`<div class="tablewrap"><table><thead><tr><th>파일</th><th>PDF 학생명</th><th>연결 학생</th><th>점수</th><th>시험 당시 평균</th><th>시험 당시 반</th><th>상태</th></tr></thead><tbody>${items.map((r,i)=>`<tr><td data-label="파일">${esc(r.file)}</td><td data-label="이름">${esc(r.name||'미확인')}</td><td data-label="연결 학생"><select onchange="mfState.items[${i}].studentId=this.value"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(classes.find(c=>c.id===s.class_id)?.name||'미배정')}</option>`).join('')}</select></td><td data-label="점수"><input type="number" min="0" step="0.01" value="${r.score??''}" oninput="mfState.items[${i}].score=this.value"></td><td data-label="평균"><input type="number" min="0" max="100" step="0.01" value="${r.academyAverage??''}" oninput="mfState.items[${i}].academyAverage=this.value"></td><td data-label="반"><select onchange="mfState.items[${i}].classId=this.value"><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${c.id===r.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select><small class="muted">PDF: ${esc(r.reportedClass)}</small></td><td data-label="상태" class="${r.error?'error':'success'}">${esc(r.error||(!r.classId||r.academyAverage==null?'반·평균 확인 필요':'확인 완료'))}</td></tr>`).join('')}</tbody></table></div>`:'';if(btn)btn.disabled=mfState.busy||!items.length}
+async function mfReadFiles(files){if(!files?.length)return;const status=$('mfStatus');if(status)status.textContent='PDF 분석 중...';mfState.items=[];mfState.busy=true;mfRender();try{await mfLoadPdfJs();for(const file of Array.from(files)){try{if(!/\.pdf$/i.test(file.name))throw Error('PDF 파일이 아닙니다.');const data=new Uint8Array(await file.arrayBuffer());const doc=await window.pdfjsLib.getDocument({data}).promise;if(doc.numPages<2)throw Error('2페이지 이상의 매쓰플랫 리포트가 아닙니다.');const [p1,p2]=await Promise.all([mfPageLines(doc,1),mfPageLines(doc,2)]);const parsed=mfExtract(p1,p2);const averageResult=await mfExtractAcademyAverage(doc);if(averageResult.value!==null)parsed.academyAverage=averageResult.value;parsed.averageDebug=averageResult.debug;if(!parsed.reportedClass){const fileClass=file.name.match(/(?:초|중|고)\s*\d\s*[-－–]\s*\d\s*반/);if(fileClass)parsed.reportedClass=fileClass[0]}const matches=students.filter(s=>s.name.replace(/\s/g,'')===parsed.name);mfState.items.push({file:file.name,...parsed,studentId:matches.length===1?matches[0].id:'',classId:classes.find(c=>c.name.replace(/\s/g,'').replace(/[－–]/g,'-')===parsed.reportedClass.replace(/\s/g,'').replace(/[－–]/g,'-'))?.id||'',error:parsed.score===null?'점수를 추출하지 못했습니다. 직접 입력해 주세요.':!parsed.name?'학생명을 찾지 못했습니다.':''});await doc.destroy()}catch(e){mfState.items.push({file:file.name,name:'',score:null,studentId:'',reportedClass:'',error:e.message})}}}catch(e){if(status)status.textContent='분석 실패: '+e.message}finally{mfState.busy=false;mfRender()}}
+function mfRender(){const box=$('mfPreview'),status=$('mfStatus'),btn=$('mfSave');if(!box)return;const items=mfState.items;status.textContent=mfState.busy?'PDF 분석 중...':items.length?`${items.length}개 파일 분석 완료 · 학생과 점수를 확인해 주세요.`:'파일을 선택해 주세요.';box.innerHTML=items.length?`<div class="tablewrap"><table><thead><tr><th>파일</th><th>PDF 학생명</th><th>연결 학생</th><th>점수</th><th>시험 당시 평균</th><th>시험 당시 반</th><th>상태</th></tr></thead><tbody>${items.map((r,i)=>`<tr><td data-label="파일">${esc(r.file)}</td><td data-label="이름">${esc(r.name||'미확인')}</td><td data-label="연결 학생"><select onchange="mfState.items[${i}].studentId=this.value"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(classes.find(c=>c.id===s.class_id)?.name||'미배정')}</option>`).join('')}</select></td><td data-label="점수"><input type="number" min="0" step="0.01" value="${r.score??''}" oninput="mfState.items[${i}].score=this.value"></td><td data-label="평균"><input type="number" min="0" max="100" step="0.01" value="${r.academyAverage??''}" oninput="mfState.items[${i}].academyAverage=this.value"></td><td data-label="반"><select onchange="mfState.items[${i}].classId=this.value"><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${c.id===r.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select><small class="muted">PDF: ${esc(r.reportedClass)}</small></td><td data-label="상태" class="${r.error?'error':'success'}">${esc(r.error||(!r.classId||r.academyAverage==null?'반·평균 확인 필요':'확인 완료'))}${r.academyAverage==null&&r.averageDebug?`<details><summary>PDF 추출 진단 보기</summary><small style="overflow-wrap:anywhere">${esc(r.averageDebug)}</small></details>`:''}</td></tr>`).join('')}</tbody></table></div>`:'';if(btn)btn.disabled=mfState.busy||!items.length}
 async function mfSave(){if(mfState.busy)return;const date=$('mfDate')?.value,name=$('mfTestName')?.value.trim(),max=Number($('mfMax')?.value);if(!date||!name||!Number.isFinite(max)||max<=0){alert('시험 날짜, 시험명, 만점을 확인해 주세요.');return}const seen=new Set(),groups=new Map();for(const r of mfState.items){const score=Number(r.score);if(!r.studentId||r.score===null||r.score===''||!Number.isFinite(score)||score<0||score>max){alert(`${r.file}: 학생 연결과 점수를 확인해 주세요.`);return}if(seen.has(r.studentId)){alert('같은 학생이 여러 파일에 있습니다. 중복 파일을 제거한 후 다시 선택해 주세요.');return}seen.add(r.studentId);const s=students.find(x=>x.id===r.studentId);const classId=r.classId;if(!classId){alert(`${s?.name||r.name}: 시험 당시 반을 선택해 주세요.`);return}const average=r.academyAverage===''||r.academyAverage==null?null:Number(r.academyAverage);if(average===null){alert(`${r.file}: PDF 평균을 추출하지 못했습니다. 시험 당시 평균을 입력해 주세요.`);return}if(average!==null&&(!Number.isFinite(average)||average<0||average>max)){alert(`${r.file}: 평균 점수를 확인해 주세요.`);return}if(!groups.has(classId))groups.set(classId,{rows:[],averages:[]});groups.get(classId).rows.push({student_id:s.id,score});if(average!==null)groups.get(classId).averages.push(average)}if(!confirm(`${seen.size}명의 ${name} 성적을 ${date} 날짜로 저장할까요?\n시험 당시 반별로 저장됩니다. 같은 시험의 기존 점수는 덮어쓸 수 있으니 확인해 주세요.`))return;mfState.busy=true;mfRender();const status=$('mfStatus');let saved=0;try{for(const [classId,group] of groups){const rows=group.rows;const uniqueAverages=[...new Set(group.averages.map(x=>Number(x.toFixed(2))))];if(uniqueAverages.length>1)throw Error('같은 반·시험 PDF의 평균이 서로 다릅니다. 파일과 시험 날짜를 확인해 주세요.');const importedAverage=uniqueAverages[0]??null;const {data:found,error:lookupError}=await client.from('monthly_tests').select('id,max_score,academy_average').eq('class_id',classId).eq('test_name',name).eq('test_date',date);if(lookupError)throw lookupError;if(found.length>1)throw Error('같은 반에 동일한 시험이 중복 등록되어 있습니다. 성적 관리에서 먼저 정리해 주세요.');let id;if(found.length){if(Number(found[0].max_score)!==max)throw Error('기존 시험의 만점과 업로드 만점이 다릅니다.');id=found[0].id;if(importedAverage!==null){if(found[0].academy_average!=null&&Math.abs(Number(found[0].academy_average)-importedAverage)>0.01)throw Error('기존 시험의 저장 평균과 PDF 평균이 다릅니다.');const updated=await client.from('monthly_tests').update({academy_average:importedAverage}).eq('id',id);if(updated.error)throw updated.error}}else{const {data,error}=await client.from('monthly_tests').insert({class_id:classId,test_name:name,test_date:date,max_score:max,academy_average:importedAverage}).select('id').single();if(error)throw error;id=data.id}const {error}=await client.from('test_scores').upsert(rows.map(r=>({test_id:id,...r})),{onConflict:'test_id,student_id'});if(error)throw error;saved+=rows.length}status.textContent=`저장 완료! ${saved}명 성적 반영. 성적 관리와 월간 통계에서 확인해 주세요.`;await loadScoreTests()}catch(e){status.textContent=`저장 중 오류 (${saved}명 처리 후): ${e.message}`;alert('저장 오류: '+e.message)}finally{mfState.busy=false;const btn=$('mfSave');if(btn)btn.disabled=false}}
 
 boot();
