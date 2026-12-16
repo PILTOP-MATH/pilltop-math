@@ -1,0 +1,931 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>필탑수학 | 학습 관리</title><style>
+:root{font-family:system-ui,'Apple SD Gothic Neo',sans-serif;color:#f7f7f7;background:#080808;color-scheme:dark}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}header{padding:19px 24px;border-bottom:1px solid #303030;display:flex;align-items:center;justify-content:space-between;gap:10px}.logo{font-size:20px;font-weight:800}.muted{color:#aaa;font-size:13px}.shell{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 75px)}aside{padding:18px 12px;background:#101010;border-right:1px solid #303030}aside button{width:100%;text-align:left;background:none;color:#aaa;border:0;padding:13px;border-radius:9px}aside button.active,aside button:hover{background:#303030;color:#fff}main{padding:26px;max-width:1200px;width:100%;margin:0 auto}h1{font-size:26px;margin:0 0 8px}h2{font-size:17px;margin:0 0 14px}.panel,.card{background:#1b1b1b;border:1px solid #343434;border-radius:14px;padding:20px;margin:16px 0}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cards .card{margin:0}.card strong{display:block;font-size:30px;margin-top:10px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#ccc}input,select,textarea{background:#101010;border:1px solid #555;border-radius:8px;padding:11px;color:#fff;width:100%;min-width:0}button.primary{background:#fff;color:#111;border:0;padding:11px 16px;border-radius:8px;font-weight:700}button.secondary{background:#292929;color:#fff;border:1px solid #555;padding:9px 12px;border-radius:8px}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:15px}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{padding:12px 8px;border-bottom:1px solid #353535;text-align:left;font-size:14px}th{color:#aaa;font-weight:500}.error{color:#ffaaaa;white-space:pre-wrap}.success{color:#a3e5b2}.notice{border-left:3px solid #aaa;padding:12px;background:#222;color:#ccc;font-size:13px;line-height:1.6}.auth{max-width:460px;margin:8vh auto;padding:24px}.hide{display:none!important}@media(max-width:760px){.shell{display:block}aside{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid #333;padding:8px}aside button{white-space:nowrap;width:auto}main{padding:16px}.cards{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}header{padding:14px}}
+
+/* 모바일: 반·학생 목록을 가로로 잘리는 표 대신 카드로 표시 */
+@media(max-width:760px){
+  .tablewrap{overflow-x:visible;min-width:0}
+  .tablewrap table{min-width:0;width:100%;display:block}
+  .tablewrap thead{display:none}
+  .tablewrap tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .tablewrap tbody tr{display:block;min-width:0;background:#141414;border:1px solid #383838;border-radius:12px;padding:10px 14px}
+  .tablewrap tbody td{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0;width:100%;padding:9px 0;border-bottom:1px solid #2e2e2e;text-align:right;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+  .tablewrap tbody td:last-child{border-bottom:0}
+  .tablewrap tbody td::before{content:attr(data-label);flex:0 0 76px;color:#aaa;font-size:13px;text-align:left;white-space:nowrap}
+  .tablewrap tbody td:first-child{font-weight:700;color:#fff}
+  .tablewrap tbody td[colspan]{display:block;text-align:center;color:#aaa}
+  .tablewrap tbody td[colspan]::before{display:none}
+  .tablewrap tbody td .secondary{font-size:13px;padding:7px 9px}
+  .panel{padding:16px}
+}
+
+/* Edit modal — desktop and mobile */
+body.modal-open{overflow:hidden}
+.edit-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:16px}
+.edit-dialog{background:#1b1b1b;border:1px solid #4b4b4b;border-radius:16px;width:min(100%,520px);max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;box-shadow:0 18px 65px rgba(0,0,0,.55)}
+.edit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.edit-head h2{margin:0;font-size:21px}
+.edit-close{border:0;background:transparent;color:#ddd;font-size:27px;line-height:1;padding:4px 8px}
+.edit-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.edit-fields .wide{grid-column:1/-1}
+.edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+.edit-error{color:#ffaaaa;font-size:13px;min-height:0;margin:8px 0 0}
+@media(max-width:520px){.edit-overlay{padding:10px;align-items:center}.edit-dialog{padding:18px;max-height:calc(100dvh - 20px)}.edit-fields{grid-template-columns:1fr}.edit-fields .wide{grid-column:auto}.edit-actions button{flex:1}}
+
+/* 학습 기록 관리 */
+.record-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.record-toolbar button{height:43px}.record-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) minmax(120px,1fr);gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid #333}
+.record-row:last-child{border-bottom:0}.record-row .muted{font-size:12px}.record-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.record-tabs button.active{background:#fff;color:#111}.record-help{font-size:13px;color:#aaa;line-height:1.7}.record-stat{display:flex;gap:12px;flex-wrap:wrap}.record-stat span{padding:9px 12px;background:#262626;border-radius:8px}
+@media(max-width:760px){.record-toolbar{grid-template-columns:1fr}.record-row{grid-template-columns:1fr 1fr}.record-row .record-name{grid-column:1/-1}.record-stat{display:grid;grid-template-columns:1fr 1fr}}
+
+/* 월말평가 성적 관리 */
+.score-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.score-tabs button.active{background:#fff;color:#111}
+.score-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.score-grid button{min-height:43px}
+.score-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,170px);align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #333}
+.score-line:last-child{border-bottom:0}
+.score-line input{max-width:170px}
+.score-stat{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.score-stat span{padding:10px 12px;background:#262626;border-radius:8px}
+@media(max-width:760px){.score-grid{grid-template-columns:1fr}.score-line{grid-template-columns:minmax(0,1fr) minmax(100px,140px)}}
+
+/* 월간 통계 */
+.stat-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.stat-tabs button.active{background:#fff;color:#111}
+.stat-filter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.stat-filter button{min-height:43px}
+.stat-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.stat-card{background:#222;border:1px solid #383838;border-radius:12px;padding:16px}
+.stat-card small{color:#aaa;display:block}.stat-card strong{font-size:25px;display:block;margin:9px 0 3px}
+.stat-card em{font-style:normal;color:#aaa;font-size:12px}
+.stat-chart{width:100%;overflow-x:auto}
+.stat-chart svg{display:block;min-width:520px;width:100%;height:auto}
+.stat-legend{display:flex;gap:16px;flex-wrap:wrap;color:#ccc;font-size:12px}
+.stat-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+@media(max-width:760px){.stat-filter{grid-template-columns:1fr}.stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#reFields textarea{font:inherit} @media(max-width:760px){#reFields{grid-template-columns:1fr!important}} .mock-scope-group{border:1px solid #454545;border-radius:10px;padding:12px;margin-bottom:10px;background:#202020}.mock-scope-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:9px}.mock-scope-heading button{font-size:12px;padding:6px 9px}.mock-scope-items{display:flex;flex-wrap:wrap;gap:8px}.mock-scope-option{display:flex;flex-direction:row;align-items:center;gap:7px;padding:8px 10px;border:1px solid #555;border-radius:8px;cursor:pointer}.mock-scope-option input{width:auto}@media(max-width:520px){.mock-scope-heading{align-items:flex-start}.mock-scope-items{display:grid;grid-template-columns:1fr 1fr}}
+</style></head><body><header><div><div class="logo">✦ PILTOP MATH</div><div class="muted">학습 관리 시스템 · 관리자 테스트</div></div><div id="sessionInfo" class="muted"></div></header><div id="setup" class="auth panel"><h1>Supabase 연결 설정</h1><p class="muted">처음 한 번만 프로젝트 URL과 Publishable key를 입력해 주세요. 이 브라우저에만 저장됩니다.</p><form id="setupForm"><label>Project URL<input id="url" type="url" required placeholder="https://xxxxx.supabase.co" autocomplete="off"></label><br><label>Publishable key<input id="key" required placeholder="sb_publishable_..." autocomplete="off"></label><p class="notice">반드시 <b>Publishable key</b>만 사용하세요. Secret / service_role 키나 DB 비밀번호는 입력하지 마세요. GitHub 파일에 키를 직접 저장할 필요가 없습니다.</p><button class="primary">연결 설정 저장</button></form><p id="setupError" class="error"></p></div><div id="login" class="auth panel hide"><h1>관리자 로그인</h1><p class="muted">Supabase Authentication에 등록한 계정으로 로그인하세요.</p><form id="loginForm"><label>이메일<input id="email" type="email" required autocomplete="username"></label><br><label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label><div class="actions"><button class="primary">로그인</button><button type="button" class="secondary" id="changeConfig">연결 설정 변경</button></div></form><p id="loginError" class="error"></p></div><div id="app" class="shell hide"><aside id="nav"></aside><main id="content"></main></div><div id="editModalRoot"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script>
+const configKey='pilltop_supabase_config_v1';let client=null,me=null,page='dashboard',classes=[],students=[],terms=[],termAssignments=[];const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const show=id=>['setup','login','app'].forEach(x=>$(x).classList.toggle('hide',x!==id));const menus=[['dashboard','대시보드'],['students','학생 관리'],['classes','반 관리'],['terms','분기·반 배정'],['homework','학습 기록 관리'],['scores','성적 관리'],['mathflat','매쓰플랫 PDF 등록'],['mockExam','적중모의고사 엑셀 등록'],['statistics','월간 통계'],['reportEditor','월간 리포트 작성'],['dailyReport','일일 리포트'],['parentLinks','학부모 링크 관리']];function initClient(c){if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(c.url)||!/^sb_publishable_/.test(c.key))throw Error('Supabase Project URL과 Publishable key를 확인해 주세요.');if(!window.supabase)throw Error('Supabase 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');client=window.supabase.createClient(c.url.replace(/\/$/,''),c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}async function boot(){let c;try{c=JSON.parse(localStorage.getItem(configKey)||'null');if(!c){show('setup');return}initClient(c);const {data:{user},error}=await client.auth.getUser();if(error||!user){show('login');return}me=user;await load()}catch(e){show('setup');$('setupError').textContent=e.message}}$('setupForm').onsubmit=async e=>{e.preventDefault();$('setupError').textContent='';const c={url:$('url').value.trim(),key:$('key').value.trim()};try{initClient(c);localStorage.setItem(configKey,JSON.stringify(c));show('login')}catch(err){$('setupError').textContent=err.message}};$('changeConfig').onclick=()=>{const c=JSON.parse(localStorage.getItem(configKey)||'null');if(c){$('url').value=c.url;$('key').value=c.key}show('setup')};$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const button=e.target.querySelector('button');button.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;me=data.user;$('password').value='';await load()}catch(err){$('loginError').textContent=err.message}finally{button.disabled=false}};async function logout(){await client.auth.signOut();me=null;students=[];classes=[];show('login')};async function load(){try{const [a,b]=await Promise.all([client.from('classes').select('id,name,grade,teacher_name,schedule,created_at,textbooks,course_units').order('created_at',{ascending:false}),client.from('students').select('id,name,school,grade,class_id,created_at').order('created_at',{ascending:false})]);if(a.error)throw a.error;if(b.error)throw b.error;classes=a.data;students=b.data;
+const tr=await client.from('academic_terms').select('id,name,start_date,end_date').order('start_date',{ascending:false});
+if(!tr.error){terms=tr.data||[];const ar=await client.from('term_student_classes').select('term_id,student_id,class_id');termAssignments=ar.error?[]:(ar.data||[])}
+else {terms=[];termAssignments=[]}
+show('app');$('sessionInfo').innerHTML=`${esc(me.email)} <button class="secondary" onclick="logout()">로그아웃</button>`;render()}catch(err){show('login');$('loginError').textContent='데이터 조회 실패: '+err.message+'\n관리자 역할 및 RLS 정책을 확인해 주세요.'}}function go(p){page=p;render()}function render(){$('nav').innerHTML=menus.map(([p,n])=>`<button class="${p===page?'active':''}" onclick="go('${p}')">${n}</button>`).join('');$('content').innerHTML=({dashboard:dashboard,students:studentsPage,classes:classesPage,terms:termsPage,homework:homeworkPage,scores:scoresPage,mathflat:mathflatPage,mockExam:mockExamPage,statistics:statisticsPage,reportEditor:reportEditorPage,dailyReport:dailyReportPage,parentLinks:parentLinksPage})[page]?.()||`<h1>${menus.find(m=>m[0]===page)[1]}</h1><div class="panel"><p class="notice">이 메뉴는 이전 프로토타입의 구성만 유지했습니다. 온라인 저장 및 접근 권한 설계 후 다음 단계에서 연결할 예정입니다. 현재는 학생·반 관리만 실제 Supabase에 저장됩니다.</p></div>`}
+let termSelectedId='';
+function termForDate(date){return terms.find(t=>t.start_date<=date&&t.end_date>=date)||null}
+function membersForClass(classId,date){
+ const term=termForDate(date);
+ if(!term)return []; // 분기 미설정 시 과거 반 오인 방지
+ const ids=new Set(termAssignments.filter(a=>a.term_id===term.id&&a.class_id===classId).map(a=>a.student_id));
+ return students.filter(s=>ids.has(s.id));
+}
+function termLabel(date){const t=termForDate(date);return t?t.name+' ('+t.start_date+' ~ '+t.end_date+')':'해당 날짜에 등록된 분기가 없습니다'}
+function termsPage(){
+ const selected=terms.find(t=>t.id===termSelectedId)||terms[0];
+ if(selected)termSelectedId=selected.id;
+ return `<h1>분기·반 배정</h1><p class="notice">반 이름은 재사용하고, 학생의 반 배정만 분기별로 저장합니다. 분기 날짜가 서로 겹치지 않아야 합니다.</p>
+ <section class="panel"><h2>새 분기 등록</h2><form onsubmit="createTerm(event)"><div class="fields">
+ <label>분기명<input name="name" required maxlength="100" placeholder="2026년 겨울방학"></label>
+ <label>시작일<input name="start_date" type="date" required></label>
+ <label>종료일<input name="end_date" type="date" required></label></div>
+ <div class="actions"><button class="primary">분기 등록</button></div></form></section>
+ <section class="panel"><h2>분기 선택</h2><label>분기<select onchange="termSelectedId=this.value;render()">${terms.map(t=>`<option value="${esc(t.id)}" ${t.id===selected?.id?'selected':''}>${esc(t.name)} · ${esc(t.start_date)} ~ ${esc(t.end_date)}</option>`).join('')}</select></label>
+ ${selected?`<div class="actions"><button class="secondary" onclick="editTerm('${selected.id}')">분기명·기간 수정</button></div>`:''}</section>
+ ${selected?`<section class="panel"><h2>${esc(selected.name)} · 학생별 반 배정</h2><p class="record-help">학생마다 배정 반을 선택한 후 저장하세요. 현재 students.class_id 값은 변경하지 않습니다.</p>
+ <div class="tablewrap"><table><thead><tr><th>학생</th><th>학교</th><th>이 분기의 반</th></tr></thead><tbody>${students.map(st=>{const assigned=termAssignments.find(a=>a.term_id===selected.id&&a.student_id===st.id);return `<tr><td data-label="학생">${esc(st.name)}</td><td data-label="학교">${esc(st.school||'—')}</td><td data-label="반"><select data-term-student="${esc(st.id)}"><option value="">미배정</option>${classes.map(c=>`<option value="${esc(c.id)}" ${assigned?.class_id===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div><div class="actions"><button class="primary" onclick="saveTermAssignments('${selected.id}')">이 분기 반 배정 저장</button></div><p id="termMsg" role="status"></p></section>`:''}`;
+}
+async function createTerm(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.start_date>d.end_date){alert('종료일은 시작일 이후여야 해.');return}
+ const r=await client.from('academic_terms').insert(d).select('id').single();if(r.error){alert('분기 등록 실패: '+r.error.message);return}termSelectedId=r.data.id;await load()}
+function editTerm(id){const t=terms.find(x=>x.id===id);if(!t)return;openEditModal('분기 수정',`<label class="wide">분기명<input name="name" required value="${esc(t.name)}"></label><label>시작일<input name="start_date" type="date" required value="${esc(t.start_date)}"></label><label>종료일<input name="end_date" type="date" required value="${esc(t.end_date)}"></label>`,async d=>{const v=Object.fromEntries(d);if(v.start_date>v.end_date)throw Error('기간을 확인해 주세요.');const r=await client.from('academic_terms').update(v).eq('id',id);if(r.error)throw r.error;await load();return true})}
+async function saveTermAssignments(id){const els=[...document.querySelectorAll('[data-term-student]')];const rows=els.filter(e=>e.value).map(e=>({term_id:id,student_id:e.dataset.termStudent,class_id:e.value}));const btn=document.querySelector('#termMsg');try{
+ // 원자적 저장: 실패하면 기존 배정 유지
+ const r=await client.rpc('save_term_assignments',{p_term_id:id,p_rows:rows});if(r.error)throw r.error;
+ await load();termSelectedId=id;render();alert('분기별 학생 반 배정 저장 완료!');
+ }catch(e){if(btn){btn.className='error';btn.textContent='저장 실패: '+e.message}}}
+
+let dashboardClassFilter='all';
+function setDashboardClassFilter(v){dashboardClassFilter=v;render()}
+function dashboard(){
+ const chosen=dashboardClassFilter==='all'?null:classes.find(c=>String(c.id)===dashboardClassFilter);
+ const visible=chosen?students.filter(s=>s.class_id===chosen.id):students;
+ const counts=classes.map(c=>({c,n:students.filter(s=>s.class_id===c.id).length}));
+ return `<h1>학습 관리 대시보드</h1><p class="muted">등록된 학생 및 반 현황을 확인할 수 있습니다.</p>
+ <section class="panel"><label>조회할 반 <select onchange="setDashboardClassFilter(this.value)"><option value="all" ${!chosen?'selected':''}>전체 반</option>${classes.map(c=>`<option value="${esc(c.id)}" ${chosen?.id===c.id?'selected':''}>${esc(c.name)} · ${esc(c.teacher_name||'담당 미지정')}</option>`).join('')}</select></label></section>
+ <div class="cards"><div class="card">조회 학생<strong>${visible.length}명</strong></div><div class="card">조회 반<strong>${chosen?1:classes.length}개</strong></div><div class="card">연결 상태<strong style="font-size:19px">정상</strong></div></div>
+ <section class="panel"><h2>${chosen?esc(chosen.name)+' 학생 목록':'반별 학생 현황'}</h2><div class="tablewrap"><table><thead><tr><th>반</th><th>담당 선생님</th><th>학생 수</th></tr></thead><tbody>${counts.filter(x=>!chosen||x.c.id===chosen.id).map(({c,n})=>`<tr><td data-label="반">${esc(c.name)}</td><td data-label="담당">${esc(c.teacher_name||'미지정')}</td><td data-label="학생 수">${n}명</td></tr>`).join('')||'<tr><td colspan="3">등록된 반이 없습니다.</td></tr>'}</tbody></table></div></section>
+ ${chosen?`<section class="panel"><h2>학생 목록</h2><div class="tablewrap"><table><thead><tr><th>이름</th><th>학교</th><th>학년</th></tr></thead><tbody>${visible.map(s=>`<tr><td data-label="이름">${esc(s.name)}</td><td data-label="학교">${esc(s.school)}</td><td data-label="학년">${esc(s.grade)}</td></tr>`).join('')||'<tr><td colspan="3">등록된 학생이 없습니다.</td></tr>'}</tbody></table></div></section>`:''}
+ <p class="muted">담당 반 자동 선택 및 교직원별 권한 설정은 계정 기능 구축 시 연결할 예정입니다.</p>`;
+}
+function classesPage(){return `<h1>반 관리</h1><p class="muted">과정별 반과 담당 선생님을 관리합니다.</p><section class="panel"><h2>반 등록</h2><form onsubmit="addClass(event)"><div class="fields"><label>반 이름<input name="name" required maxlength="80" placeholder="중3-2반"></label><label>담당 선생님<input name="teacher_name" maxlength="80"></label><label>반 공통 교재<textarea name="textbooks" rows="2" placeholder="교재별로 줄바꿈"></textarea></label><label>과정별 학습 단원<textarea name="course_units" rows="3" placeholder="단원별로 줄바꿈 (비워두면 기본 단원 사용)"></textarea></label></div><div class="actions"><button class="primary">반 등록</button></div></form></section><section class="panel"><h2>반 목록</h2><div class="tablewrap"><table><thead><tr><th>반</th><th>담당</th><th>학생 수</th><th>관리</th></tr></thead><tbody>${classes.map(c=>`<tr><td data-label="반">${esc(c.name)}</td><td data-label="담당">${esc(c.teacher_name)}</td><td data-label="학생 수">${students.filter(s=>s.class_id===c.id).length}</td><td data-label="관리"><button class="secondary" onclick="editClass('${c.id}')">수정</button> <button class="secondary" onclick="deleteRow('classes','${c.id}')">삭제</button></td></tr>`).join('')||'<tr><td colspan="4">등록된 반이 없습니다.</td></tr>'}</tbody></table></div></section>`}function studentsPage(){return `<h1>학생 관리</h1><p class="muted">학생을 등록하고 반을 배정합니다.</p><section class="panel"><h2>학생 등록</h2><form onsubmit="addStudent(event)"><div class="fields"><label>학생 이름<input name="name" required maxlength="80"></label><label>학교<input name="school" maxlength="100"></label><label>학년<select name="grade">${['중1','중2','중3','고1','고2','고3'].map(g=>`<option>${g}</option>`).join('')}</select></label><label>소속 반<select name="class_id"><option value="">미배정</option>${classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label></div><div class="actions"><button class="primary">학생 등록</button></div></form></section><section class="panel"><h2>학생 목록</h2><label>검색<input id="search" oninput="filterStudents()" placeholder="학생 이름, 학교 검색"></label><div class="tablewrap" id="studentTable"></div></section>`+(setTimeout(filterStudents,0),'')}function filterStudents(){const el=$('studentTable');if(!el)return;const q=$('search').value.toLowerCase();const rows=students.filter(s=>(s.name+' '+(s.school||'')).toLowerCase().includes(q));el.innerHTML=`<table><thead><tr><th>이름</th><th>학교</th><th>학년</th><th>반</th><th>관리</th></tr></thead><tbody>${rows.map(s=>`<tr><td data-label="이름">${esc(s.name)}</td><td data-label="학교">${esc(s.school)}</td><td data-label="학년">${esc(s.grade)}</td><td data-label="반">${esc(classes.find(c=>c.id===s.class_id)?.name||'미배정')}</td><td data-label="관리"><button class="secondary" onclick="editStudent('${s.id}')">수정</button> <button class="secondary" onclick="deleteRow('students','${s.id}')">삭제</button></td></tr>`).join('')||'<tr><td colspan="5">등록된 학생이 없습니다.</td></tr>'}</tbody></table>`}async function write(table,method,payload,id){try{let q=client.from(table);const result=method==='insert'?await q.insert(payload):method==='update'?await q.update(payload).eq('id',id):await q.delete().eq('id',id);if(result.error)throw result.error;await load()}catch(e){alert('저장 실패: '+e.message)}}async function addClass(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.target));await write('classes','insert',{name:d.name.trim(),teacher_name:d.teacher_name.trim()||null,textbooks:String(d.textbooks||'').trim(),course_units:String(d.course_units||'').trim()})}async function addStudent(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.target));await write('students','insert',{name:d.name.trim(),school:d.school.trim()||null,grade:d.grade,class_id:d.class_id||null})}function closeEditModal(){const root=$('editModalRoot');if(root)root.innerHTML='';document.body.classList.remove('modal-open')}
+function openEditModal(title,fields,onSave){closeEditModal();const root=$('editModalRoot');root.innerHTML=`<div class="edit-overlay" id="editOverlay"><section class="edit-dialog" role="dialog" aria-modal="true" aria-labelledby="editTitle"><div class="edit-head"><h2 id="editTitle">${esc(title)}</h2><button type="button" class="edit-close" id="editClose" aria-label="닫기">×</button></div><form id="editForm"><div class="edit-fields">${fields}</div><p id="editError" class="edit-error" role="alert"></p><div class="edit-actions"><button type="button" class="secondary" id="editCancel">취소</button><button type="submit" class="primary" id="editSave">변경사항 저장</button></div></form></section></div>`;document.body.classList.add('modal-open');$('editClose').onclick=closeEditModal;$('editCancel').onclick=closeEditModal;$('editOverlay').onclick=e=>{if(e.target===$('editOverlay'))closeEditModal()};$('editForm').onsubmit=async e=>{e.preventDefault();const btn=$('editSave');btn.disabled=true;$('editError').textContent='';try{const ok=await onSave(new FormData(e.target));if(ok)closeEditModal()}catch(err){$('editError').textContent=err.message||String(err)}finally{btn.disabled=false}};const first=$('editForm').querySelector('input,select');if(first)first.focus()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModalRoot')?.firstElementChild)closeEditModal()});
+async function updateFromModal(table,id,payload){const result=await client.from(table).update(payload).eq('id',id);if(result.error)throw result.error;await load();return true}
+function editClass(id){const c=classes.find(x=>x.id===id);if(!c)return;openEditModal('반 정보 수정',`<label class="wide">반 이름<input name="name" required maxlength="80" value="${esc(c.name)}"></label><label>담당 선생님<input name="teacher_name" maxlength="80" value="${esc(c.teacher_name)}"></label><label class="wide">반 공통 교재<textarea name="textbooks" rows="3">${esc(c.textbooks||'')}</textarea></label><label class="wide">과정별 단원 (한 줄에 하나)<textarea name="course_units" rows="5">${esc(c.course_units||'')}</textarea></label>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('반 이름을 입력해 주세요.');return updateFromModal('classes',id,{name,teacher_name:String(d.get('teacher_name')||'').trim()||null,textbooks:String(d.get('textbooks')||'').trim(),course_units:String(d.get('course_units')||'').trim()})})}
+function editStudent(id){const s=students.find(x=>x.id===id);if(!s)return;const grades=['중1','중2','중3','고1','고2','고3'];if(s.grade&&!grades.includes(s.grade))grades.push(s.grade);const gradeOptions=grades.map(g=>`<option value="${esc(g)}" ${s.grade===g?'selected':''}>${esc(g)}</option>`).join('');const classOptions=`<option value="">미배정</option>`+classes.map(c=>`<option value="${esc(c.id)}" ${s.class_id===c.id?'selected':''}>${esc(c.name)}</option>`).join('');openEditModal('학생 정보 수정',`<label class="wide">학생 이름<input name="name" required maxlength="80" value="${esc(s.name)}"></label><label class="wide">학교<input name="school" maxlength="100" value="${esc(s.school)}"></label><label>학년<select name="grade">${gradeOptions}</select></label><label>소속 반<select name="class_id">${classOptions}</select></label>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('학생 이름을 입력해 주세요.');return updateFromModal('students',id,{name,school:String(d.get('school')||'').trim()||null,grade:String(d.get('grade')||''),class_id:String(d.get('class_id')||'')||null})})}
+async function deleteRow(table,id){if(!confirm('정말 삭제할까요?'))return;await write(table,'delete',null,id)}
+/* 학습 기록: Supabase daily_records에만 저장하며 기존 학생·반 기능을 변경하지 않습니다. */
+const recordState={mode:'class',date:localDate(),classId:'',studentId:'',month:localDate().slice(0,7),rows:[],history:[],busy:false};
+function localDate(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+const attendanceNames={present:'출석',late:'지각',absent:'결석',makeup:'보강'};
+const homeworkValues={A:100,B:70,C:50,D:30,E:10,F:0};
+function attendanceSelect(v){return '<option value="">미입력</option>'+Object.entries(attendanceNames).map(([k,n])=>`<option value="${k}" ${v===k?'selected':''}>${n}</option>`).join('')}
+function homeworkSelect(v){return '<option value="">검사 안 함 (평균 제외)</option>'+Object.keys(homeworkValues).map(k=>`<option value="${k}" ${v===k?'selected':''}>${k}</option>`).join('')}
+function recordMessage(msg,error=false){const el=$('recordMessage');if(el){el.className=error?'error':'success';el.textContent=msg}}
+function homeworkPage(){return `<h1>학습 기록 관리</h1><p class="muted">수업별 출결과 숙제 이행도를 기록하고, 학생별 월간 기록을 조회·수정합니다.</p><div class="record-tabs"><button class="secondary ${recordState.mode==='class'?'active':''}" onclick="recordMode('class')">날짜별 반 전체 입력</button><button class="secondary ${recordState.mode==='student'?'active':''}" onclick="recordMode('student')">학생별 기록 조회·수정</button><button class="secondary ${recordState.mode==='aca'?'active':''}" onclick="recordMode('aca')">ACA2000 출결 엑셀 등록</button></div><div id="recordView"></div>`+(setTimeout(renderRecordView,0),'')}
+function recordMode(mode){recordState.mode=mode;render()}
+function renderRecordView(){const el=$('recordView');if(!el)return;if(recordState.mode==='class'){
+ el.innerHTML=`<section class="panel"><h2>반 전체 입력</h2><div class="record-toolbar"><label>수업 날짜<input id="recordDate" type="date" value="${esc(recordState.date)}"></label><label>반 선택<select id="recordClass"><option value="">반을 선택해 주세요</option>${classes.map(c=>`<option value="${esc(c.id)}" ${recordState.classId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><button class="primary" onclick="fetchClassRecords()">기록 불러오기</button></div><p class="record-help">출결: 출석만 정규 출석으로 인정하며 지각·결석·보강은 별도 표시합니다. 숙제: A 100% · B 70% · C 50% · D 30% · E 10% · F 0%. 검사 안 함은 숙제 평균에서 제외되며 F(0%)와 구분됩니다.</p></section><section class="panel"><h2>학생별 출결·숙제</h2><div id="recordRows"><p class="muted">날짜와 반을 선택한 후 기록 불러오기를 눌러 주세요. 분기·반 배정을 먼저 등록해야 학생 명단이 표시됩니다.</p></div><p id="recordMessage" role="status"></p><div class="actions"><button class="primary" id="recordSave" onclick="saveClassRecords()" disabled>입력 내용 저장</button></div></section>`;
+}else{
+ el.innerHTML=`<section class="panel"><h2>학생별 월간 기록</h2><div class="record-toolbar"><label>학생 선택<select id="recordStudent"><option value="">학생을 선택해 주세요</option>${students.map(s=>`<option value="${esc(s.id)}" ${recordState.studentId===s.id?'selected':''}>${esc(s.name)} · ${esc(s.school||'학교 미입력')} · ${esc(s.grade||'학년 미입력')}</option>`).join('')}</select></label><label>조회 월<input type="month" id="recordMonth" value="${esc(recordState.month)}"></label><button class="primary" onclick="fetchStudentRecords()">월간 기록 조회</button></div><p class="record-help">과거 기록의 당시 반 정보도 함께 표시됩니다. 수정 버튼을 누르면 해당 날짜의 기록만 수정할 수 있습니다.</p></section><section class="panel"><h2>월간 기록 및 통계</h2><div id="recordHistory"><p class="muted">학생과 월을 선택해 조회해 주세요.</p></div><p id="recordMessage" role="status"></p></section>`;
+}}
+async function fetchClassRecords(){const c=$('recordClass')?.value,d=$('recordDate')?.value;if(!c||!d){recordMessage('반과 날짜를 모두 선택해 주세요.',true);return}recordState.classId=c;recordState.date=d;const box=$('recordRows');box.innerHTML='<p class="muted">기록을 불러오는 중...</p>';try{const {data,error}=await client.from('daily_records').select('id,student_id,class_id,record_date,attendance,homework_grade,homework_missing_note').eq('class_id',c).eq('record_date',d);if(error)throw error;const byStudent=new Map((data||[]).map(r=>[r.student_id,r]));recordState.rows=membersForClass(c,d).map(s=>({student:s,existing:byStudent.get(s.id)||null,attendance:byStudent.get(s.id)?.attendance||'',homework_grade:byStudent.get(s.id)?.homework_grade||'',homework_missing_note:byStudent.get(s.id)?.homework_missing_note||''}));renderClassRows();recordMessage('저장된 기록을 불러왔어. 변경 후 저장하면 Supabase에 반영돼.')}catch(e){box.innerHTML='';recordMessage('조회 실패: '+e.message,true)}}
+function renderClassRows(){const el=$('recordRows');if(!el)return;el.innerHTML=recordState.rows.length?recordState.rows.map((r,i)=>`<div class="record-row"><div class="record-name"><b>${esc(r.student.name)}</b><div class="muted">${esc(r.student.school||'학교 미입력')} · ${esc(r.student.grade||'')}</div></div><label>출결<select onchange="changeRecord(${i},'attendance',this.value)">${attendanceSelect(r.attendance)}</select></label><label>숙제<select onchange="changeRecord(${i},'homework_grade',this.value)">${homeworkSelect(r.homework_grade)}</select></label>${['B','C','D','E','F'].includes(r.homework_grade)?`<label style="grid-column:1/-1">미완료 내용 (선택)<textarea maxlength="500" rows="2" oninput="changeRecord(${i},'homework_missing_note',this.value)" placeholder="예: 심화 5~8번 미완료">${esc(r.homework_missing_note||'')}</textarea></label>`:''}</div>`).join(''):'<p class="muted">이 반에 배정된 학생이 없어. 학생 관리에서 소속 반을 확인해 줘.</p>';$('recordSave').disabled=!recordState.rows.length}
+function changeRecord(i,key,v){const r=recordState.rows[i];if(!r)return;r[key]=v;if(key==='homework_grade'){if(!['B','C','D','E','F'].includes(v))r.homework_missing_note='';renderClassRows();return}if(key==='attendance'&&v==='absent'&&!r.existing?.homework_grade){r.homework_grade='';renderClassRows()}}
+async function saveClassRecords(){if(recordState.busy)return;const pending=recordState.rows.filter(r=>r.attendance||r.homework_grade);if(pending.some(r=>!r.attendance)){recordMessage('숙제 등급을 입력한 학생은 출결도 선택해 줘.',true);return}if(!pending.length){recordMessage('저장할 기록이 없어. 먼저 출결을 선택해 줘.',true);return}const rows=pending.map(r=>({student_id:r.student.id,class_id:recordState.classId,record_date:recordState.date,attendance:r.attendance,homework_grade:r.homework_grade||null,homework_missing_note:['B','C','D','E','F'].includes(r.homework_grade)?(r.homework_missing_note||null):null}));recordState.busy=true;$('recordSave').disabled=true;try{const {error}=await client.from('daily_records').upsert(rows,{onConflict:'student_id,class_id,record_date'});if(error)throw error;recordMessage(`${rows.length}명의 기록을 저장했어!`);await fetchClassRecords()}catch(e){recordMessage('저장 실패: '+e.message,true)}finally{recordState.busy=false;if($('recordSave'))$('recordSave').disabled=false}}
+async function fetchStudentRecords(){const sid=$('recordStudent')?.value,month=$('recordMonth')?.value;if(!sid||!month){recordMessage('학생과 조회 월을 선택해 줘.',true);return}recordState.studentId=sid;recordState.month=month;const start=month+'-01';const [year,m]=month.split('-').map(Number);const end=new Date(Date.UTC(year,m,1)).toISOString().slice(0,10);const box=$('recordHistory');box.innerHTML='<p class="muted">월간 기록을 불러오는 중...</p>';try{const {data,error}=await client.from('daily_records').select('id,student_id,class_id,record_date,attendance,homework_grade,homework_missing_note').eq('student_id',sid).gte('record_date',start).lt('record_date',end).order('record_date',{ascending:true});if(error)throw error;recordState.history=data||[];renderStudentHistory();recordMessage('월간 기록을 불러왔어.')}catch(e){box.innerHTML='';recordMessage('조회 실패: '+e.message,true)}}
+function renderStudentHistory(){const el=$('recordHistory');if(!el)return;const rows=recordState.history;const regular=rows.filter(r=>r.attendance!=='makeup');const present=regular.filter(r=>['present','late'].includes(r.attendance)).length;const rated=rows.filter(r=>r.homework_grade&&Object.hasOwn(homeworkValues,r.homework_grade));const hw=rated.length?(rated.reduce((s,r)=>s+homeworkValues[r.homework_grade],0)/rated.length).toFixed(1)+'%':'—';el.innerHTML=`<div class="record-stat"><span>기록된 정규 수업: <b>${regular.length}회</b></span><span>출석: <b>${present}회</b></span><span>기록 기준 출석률: <b>${regular.length?(present/regular.length*100).toFixed(1)+'%':'—'}</b></span><span>숙제 평균: <b>${hw}</b></span><span>보강: <b>${rows.filter(r=>r.attendance==='makeup').length}회</b></span></div><p class="record-help">출석률은 현재 저장된 정규 수업 기록만 기준으로 계산한 임시 수치야. 정확한 월간 출석률은 추후 반별 예정 수업일을 연결해서 계산할 거야. 숙제 평균은 실제 검사한 ${rated.length}회만 반영해. 검사 안 함은 F(0%)와 다르게 계산에서 제외해.</p><div class="tablewrap"><table><thead><tr><th>날짜</th><th>당시 반</th><th>출결</th><th>숙제</th><th>미완료 내용</th><th>관리</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-label="날짜">${esc(r.record_date)}</td><td data-label="당시 반">${esc(classes.find(c=>c.id===r.class_id)?.name||'삭제된 반')}</td><td data-label="출결">${esc(attendanceNames[r.attendance]||r.attendance)}</td><td data-label="숙제">${esc(r.homework_grade||'검사 안 함')}</td><td data-label="미완료 내용">${esc(r.homework_missing_note||'—')}</td><td data-label="관리"><button class="secondary" onclick="editDailyRecord('${r.id}')">수정</button></td></tr>`).join('')||'<tr><td colspan="5">이 달에 저장된 기록이 없어.</td></tr>'}</tbody></table></div>`}
+function editDailyRecord(id){const r=recordState.history.find(x=>x.id===id);if(!r)return;const title=`${r.record_date} 학습 기록 수정`;const fields=`<label class="wide">출결<select name="attendance" required>${attendanceSelect(r.attendance)}</select></label><label class="wide">숙제 등급<select name="homework_grade">${homeworkSelect(r.homework_grade||'')}</select></label><label class="wide">미완료 내용 (B~F만 공개)<textarea name="homework_missing_note" maxlength="500" rows="3">${esc(r.homework_missing_note||'')}</textarea></label>`;openEditModal(title,fields,async d=>{const attendance=String(d.get('attendance')||'');if(!attendance)throw Error('출결을 선택해 줘.');const homework_grade=String(d.get('homework_grade')||'')||null;const {error}=await client.from('daily_records').update({attendance,homework_grade,homework_missing_note:['B','C','D','E','F'].includes(homework_grade)?String(d.get('homework_missing_note')||'').trim()||null:null}).eq('id',id);if(error)throw error;await fetchStudentRecords();return true})}
+
+/* 성적 관리: monthly_tests / test_scores, 관리자 RLS 적용 */
+const scoreState={mode:'class',classId:'',testId:'',studentId:'',tests:[],scores:[],history:[],busy:false};
+function scoreMsg(message,isError=false){const el=$('scoreMessage');if(el){el.className=isError?'error':'success';el.textContent=message}}
+function scoreTestName(t){const c=classes.find(x=>x.id===t.class_id);return `${t.test_date} · ${t.test_name} (${c?.name||'반 정보 없음'}, ${t.max_score}점 만점)`}
+function scoresPage(){return `<h1>성적 관리</h1><p class="muted">시험 등록 · 반별 점수 일괄 입력 · 학생별 성적 조회 및 수정</p><div class="score-tabs"><button class="secondary ${scoreState.mode==='class'?'active':''}" onclick="scoreMode('class')">시험 등록·반별 입력</button><button class="secondary ${scoreState.mode==='student'?'active':''}" onclick="scoreMode('student')">학생별 성적 조회·수정</button></div><div id="scoreView"></div>`+(setTimeout(renderScoreView,0),'')}
+function scoreMode(mode){scoreState.mode=mode;render()}
+function renderScoreView(){const el=$('scoreView');if(!el)return;
+if(scoreState.mode==='class'){
+el.innerHTML=`<section class="panel"><h2>새 시험 등록</h2><form id="newTestForm" onsubmit="createMonthlyTest(event)"><div class="fields"><label>반 선택<select name="class_id" required><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${scoreState.classId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label>시험명<input name="test_name" required maxlength="100" placeholder="11월 성취도평가"></label><label>시험 날짜<input type="date" name="test_date" value="${localDate()}" required></label><label>만점<input type="number" name="max_score" min="0.01" max="999999.99" step="0.01" value="100" required></label></div><div class="actions"><button class="primary" type="submit">시험 등록</button></div></form></section><section class="panel"><h2>반별 시험 점수 입력</h2><div class="score-grid"><label>반 선택<select id="scoreClass" onchange="scoreClassChanged(this.value)"><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${scoreState.classId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label>등록된 시험<select id="scoreTest"><option value="">시험 선택</option></select></label><button class="primary" onclick="fetchTestScores()">점수 불러오기</button></div><div class="actions"><button class="secondary" id="deleteTestButton" onclick="deleteMonthlyTest()" disabled>선택한 시험 삭제</button></div><p class="record-help">미응시·미입력 학생의 점수는 빈칸으로 두세요. 저장된 점수를 빈칸으로 바꾸면 해당 점수 기록이 삭제됩니다. 반 평균은 입력된 점수만으로 계산합니다.</p><div id="scoreRows"><p class="muted">반과 시험을 선택하고 점수 불러오기를 눌러 주세요.</p></div><p id="scoreMessage" role="status"></p><div class="actions"><button id="scoreSave" class="primary" onclick="saveTestScores()" disabled>점수 저장</button></div></section>`;
+refreshTestOptions();
+}else{
+el.innerHTML=`<section class="panel"><h2>학생별 성적 조회</h2><div class="record-toolbar"><label>학생 선택<select id="scoreStudent"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}" ${scoreState.studentId===s.id?'selected':''}>${esc(s.name)} · ${esc(s.school||'학교 미입력')} · ${esc(s.grade||'학년 미입력')}</option>`).join('')}</select></label><button class="primary" onclick="fetchStudentScores()">성적 조회</button></div><p class="record-help">학생의 시험별 점수, 당시 반 평균, 평균과의 차이를 확인하고 점수를 수정할 수 있습니다.</p></section><section class="panel"><h2>성적 기록</h2><div id="scoreHistory"><p class="muted">학생을 선택하고 성적 조회를 눌러 주세요.</p></div><p id="scoreMessage" role="status"></p></section>`;
+}}
+async function createMonthlyTest(e){e.preventDefault();if(scoreState.busy)return;const form=e.target;const d=new FormData(form);const class_id=String(d.get('class_id')||''),test_name=String(d.get('test_name')||'').trim(),test_date=String(d.get('test_date')||'');const max_score=Number(d.get('max_score'));
+if(!class_id||!test_name||!test_date||!Number.isFinite(max_score)||max_score<=0){alert('시험 정보를 모두 정확하게 입력해 주세요.');return}
+scoreState.busy=true;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;
+try{const {data,error}=await client.from('monthly_tests').insert({class_id,test_name,test_date,max_score}).select('id').single();if(error)throw error;scoreState.classId=class_id;scoreState.testId=data.id;await loadScoreTests();renderScoreView();scoreMsg('시험을 등록했어! 아래에서 점수를 불러와 입력해 줘.');}
+catch(err){alert('시험 등록 실패: '+err.message)}finally{scoreState.busy=false;if(btn.isConnected)btn.disabled=false}}
+async function loadScoreTests(){const {data,error}=await client.from('monthly_tests').select('id,class_id,test_name,test_date,max_score,academy_average').order('test_date',{ascending:false});if(error)throw error;scoreState.tests=data||[]}
+function scoreClassChanged(id){scoreState.classId=id;scoreState.testId='';scoreState.scores=[];refreshTestOptions();const box=$('scoreRows');if(box)box.innerHTML='<p class="muted">시험을 선택한 후 점수 불러오기를 눌러 주세요.</p>';if($('scoreSave'))$('scoreSave').disabled=true;scoreMsg('')}
+function refreshTestOptions(){const el=$('scoreTest');if(!el)return;const options=scoreState.tests.filter(t=>t.class_id===scoreState.classId);if(!options.some(t=>t.id===scoreState.testId))scoreState.testId='';el.innerHTML='<option value="">시험 선택</option>'+options.map(t=>`<option value="${esc(t.id)}" ${scoreState.testId===t.id?'selected':''}>${esc(t.test_date)} · ${esc(t.test_name)}</option>`).join('');el.onchange=()=>{scoreState.testId=el.value;const b=$('deleteTestButton');if(b)b.disabled=!el.value||scoreState.busy;const box=$('scoreRows');if(box)box.innerHTML='<p class="muted">점수 불러오기를 눌러 주세요.</p>';if($('scoreSave'))$('scoreSave').disabled=true};const b=$('deleteTestButton');if(b)b.disabled=!el.value||scoreState.busy}
+async function deleteMonthlyTest(){
+if(scoreState.busy)return;
+const id=$('scoreTest')?.value;
+const test=scoreState.tests.find(t=>t.id===id);
+if(!test){scoreMsg('삭제할 시험을 먼저 선택해 줘.',true);return}
+const className=classes.find(c=>c.id===test.class_id)?.name||'반 정보 없음';
+if(!confirm(`시험 삭제 확인\n\n${test.test_date} · ${test.test_name}\n반: ${className}\n\n이 시험과 학생별 점수가 모두 영구 삭제돼. 계속할까?`))return;
+scoreState.busy=true;
+const button=$('deleteTestButton');if(button)button.disabled=true;
+try{
+ const {data,error}=await client.from('monthly_tests').delete().eq('id',id).select('id');
+ if(error)throw error;
+ if(!data?.length)throw Error('삭제된 시험이 없어. 관리자 권한을 확인해 줘.');
+ scoreState.testId='';scoreState.scores=[];
+ await loadScoreTests();refreshTestOptions();
+ const box=$('scoreRows');if(box)box.innerHTML='<p class="muted">시험이 삭제됐어. 다른 시험을 선택해 줘.</p>';
+ if($('scoreSave'))$('scoreSave').disabled=true;
+ scoreMsg(`「${test.test_name}」 시험과 연결된 점수를 삭제했어.`);
+}catch(err){scoreMsg('시험 삭제 실패: '+err.message,true)}
+finally{scoreState.busy=false;const b=$('deleteTestButton');if(b)b.disabled=!$('scoreTest')?.value}
+}
+async function fetchTestScores(){const testId=$('scoreTest')?.value;const box=$('scoreRows');if(!testId){scoreMsg('시험을 선택해 줘.',true);return}const test=scoreState.tests.find(t=>t.id===testId);if(!test){scoreMsg('시험 정보를 찾을 수 없어.',true);return}scoreState.testId=testId;scoreState.classId=test.class_id;box.innerHTML='<p class="muted">점수를 불러오는 중...</p>';if($('scoreSave'))$('scoreSave').disabled=true;
+try{const {data,error}=await client.from('test_scores').select('id,test_id,student_id,score').eq('test_id',testId);if(error)throw error;const byStudent=new Map((data||[]).map(x=>[x.student_id,x]));scoreState.scores=students.filter(s=>s.class_id===test.class_id||byStudent.has(s.id)).map(s=>({student:s,existing:byStudent.get(s.id)||null,value:byStudent.has(s.id)?String(byStudent.get(s.id).score):''}));renderScoreRows();scoreMsg('시험 점수를 불러왔어.');}
+catch(err){box.innerHTML='';scoreMsg('조회 실패: '+err.message,true)}}
+function renderScoreRows(){const box=$('scoreRows');if(!box)return;const test=scoreState.tests.find(t=>t.id===scoreState.testId);if(!test)return;box.innerHTML=`<h2 style="margin-top:22px">${esc(test.test_name)} <span class="muted">(${esc(test.max_score)}점 만점)</span></h2>`+(scoreState.scores.length?scoreState.scores.map((r,i)=>`<div class="score-line"><div><b>${esc(r.student.name)}</b><div class="muted">${esc(r.student.school||'학교 미입력')} · ${esc(r.student.grade||'학년 미입력')}</div></div><label>점수<input type="number" inputmode="decimal" min="0" max="${esc(test.max_score)}" step="0.01" placeholder="미입력" value="${esc(r.value)}" oninput="scoreState.scores[${i}].value=this.value"></label></div>`).join(''):'<p class="muted">이 반에 등록된 학생이 없어.</p>');$('scoreSave').disabled=!scoreState.scores.length}
+async function saveTestScores(){if(scoreState.busy)return;const test=scoreState.tests.find(t=>t.id===scoreState.testId);if(!test){scoreMsg('시험을 먼저 선택해 줘.',true);return}const toSave=[],toDelete=[];
+for(const r of scoreState.scores){const v=String(r.value).trim();if(!v){if(r.existing)toDelete.push(r.existing.id);continue}const n=Number(v);if(!Number.isFinite(n)||n<0||n>Number(test.max_score)||!/^\d+(\.\d{1,2})?$/.test(v)){scoreMsg(`${r.student.name}: 0~${test.max_score} 사이의 점수를 소수 둘째 자리까지 입력해 줘.`,true);return}toSave.push({test_id:test.id,student_id:r.student.id,score:n})}
+scoreState.busy=true;$('scoreSave').disabled=true;
+try{if(toSave.length){const {error}=await client.from('test_scores').upsert(toSave,{onConflict:'test_id,student_id'});if(error)throw error}if(toDelete.length){const {error}=await client.from('test_scores').delete().in('id',toDelete);if(error)throw error}await fetchTestScores();scoreMsg(`저장 완료! ${toSave.length}명 점수 저장${toDelete.length?`, ${toDelete.length}명 기록 삭제`:''}.`)}
+catch(err){scoreMsg('저장 실패: '+err.message,true)}finally{scoreState.busy=false;if($('scoreSave'))$('scoreSave').disabled=false}}
+async function fetchStudentScores(){const sid=$('scoreStudent')?.value;if(!sid){scoreMsg('학생을 선택해 줘.',true);return}scoreState.studentId=sid;const box=$('scoreHistory');box.innerHTML='<p class="muted">성적을 불러오는 중...</p>';
+try{await loadScoreTests();const {data,error}=await client.from('test_scores').select('id,test_id,student_id,score').eq('student_id',sid);if(error)throw error;const own=data||[];const ids=[...new Set(own.map(r=>r.test_id))];let all=[];if(ids.length){const result=await client.from('test_scores').select('test_id,score').in('test_id',ids);if(result.error)throw result.error;all=result.data||[]}
+const means=new Map();for(const id of ids){const vals=all.filter(x=>x.test_id===id).map(x=>Number(x.score));means.set(id,vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null)}
+scoreState.history=own.map(r=>({...r,test:scoreState.tests.find(t=>t.id===r.test_id),mean: (scoreState.tests.find(t=>t.id===r.test_id)?.academy_average ?? means.get(r.test_id))})).filter(r=>r.test).sort((a,b)=>b.test.test_date.localeCompare(a.test.test_date));renderStudentScores();scoreMsg('성적 조회 완료!')}
+catch(err){box.innerHTML='';scoreMsg('조회 실패: '+err.message,true)}}
+function renderStudentScores(){const box=$('scoreHistory');if(!box)return;const rows=scoreState.history;box.innerHTML=`<div class="tablewrap"><table><thead><tr><th>시험일</th><th>시험명</th><th>반</th><th>개인 점수</th><th>반 평균</th><th>평균 대비</th><th>관리</th></tr></thead><tbody>${rows.map(r=>{const diff=r.mean==null?'—':(Number(r.score)-r.mean);return `<tr><td data-label="시험일">${esc(r.test.test_date)}</td><td data-label="시험명">${esc(r.test.test_name)}</td><td data-label="반">${esc(classes.find(c=>c.id===r.test.class_id)?.name||'반 정보 없음')}</td><td data-label="개인 점수">${esc(r.score)} / ${esc(r.test.max_score)}</td><td data-label="반 평균">${r.mean==null?'—':r.mean.toFixed(1)+'점'}</td><td data-label="평균 대비">${diff==='—'?'—':(diff>0?'+':'')+diff.toFixed(1)+'점'}</td><td data-label="관리"><button class="secondary" onclick="editTestScore('${r.id}')">수정</button> <button class="secondary" style="border-color:#a94b4b;color:#ffb1b1" onclick="deleteStudentTestScore('${r.id}')">삭제</button></td></tr>`}).join('')||'<tr><td colspan="7">등록된 시험 점수가 없어.</td></tr>'}</tbody></table></div><p class="record-help">반 평균은 해당 시험에 점수가 입력된 학생만 기준으로 계산해. 미응시·미입력 학생은 제외돼.</p>`}
+function editTestScore(id){const r=scoreState.history.find(x=>x.id===id);if(!r)return;openEditModal(`${r.test.test_name} 점수 수정`,`<label class="wide">시험 점수 (${esc(r.test.max_score)}점 만점)<input name="score" type="number" min="0" max="${esc(r.test.max_score)}" step="0.01" required value="${esc(r.score)}"></label>`,async d=>{const raw=String(d.get('score')||'').trim(),score=Number(raw);if(!raw||!/^\d+(\.\d{1,2})?$/.test(raw)||!Number.isFinite(score)||score<0||score>Number(r.test.max_score))throw Error(`0~${r.test.max_score}점 사이로 입력해 줘.`);const {error}=await client.from('test_scores').update({score}).eq('id',id);if(error)throw error;await fetchStudentScores();return true})}
+
+async function deleteStudentTestScore(id){
+ const r=scoreState.history.find(x=>x.id===id);if(!r||scoreState.busy)return;
+ const st=students.find(x=>x.id===r.student_id);
+ if(!confirm(`${st?.name||'학생'} · ${r.test.test_date} ${r.test.test_name}\n${r.score}점 기록만 삭제할까요?\n같은 시험의 다른 학생 점수와 시험 자체는 유지됩니다.`))return;
+ scoreState.busy=true;
+ try{const {data,error}=await client.from('test_scores').delete().eq('id',id).eq('student_id',r.student_id).select('id');if(error)throw error;if(!data?.length)throw Error('삭제 권한 또는 대상 기록을 확인해 주세요.');await fetchStudentScores();scoreMsg('선택한 학생의 성적 1건을 삭제했어. 다른 학생 점수는 그대로야.');}
+ catch(e){scoreMsg('성적 삭제 실패: '+e.message,true)}finally{scoreState.busy=false}
+}
+
+/* 학생별 월간 리포트: 사이트의 실제 저장 데이터 기반. 기존 DB 변경 없음. */
+async function downloadMonthlyReport(format){
+ const sid=$('statStudent')?.value || statState.studentId, month=$('statMonth')?.value || statState.month;
+ const student=students.find(s=>s.id===sid);
+ if(!student||!/^\d{4}-\d{2}$/.test(month)){alert('학생과 조회 월을 먼저 선택해 주세요.');return}
+ const [y,m]=month.split('-').map(Number), end=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10);
+ const notice=$('statMessage');if(notice)notice.textContent='월간 리포트를 만드는 중입니다...';
+ try{
+  const [a,b]=await Promise.all([
+   client.from('daily_records').select('record_date,attendance,homework_grade').eq('student_id',sid).gte('record_date',month+'-01').lt('record_date',end).order('record_date'),
+   client.from('monthly_tests').select('id,class_id,test_name,test_date,max_score,academy_average').gte('test_date',month+'-01').lt('test_date',end).order('test_date')
+  ]);
+  if(a.error)throw a.error;if(b.error)throw b.error;
+  const records=a.data||[], tests=b.data||[], ids=tests.map(t=>t.id);
+  let scores=[];
+  if(ids.length){const r=await client.from('test_scores').select('test_id,student_id,score').in('test_id',ids);if(r.error)throw r.error;scores=r.data||[]}
+  const regular=records.filter(r=>r.attendance!=='makeup'), present=regular.filter(r=>['present','late'].includes(r.attendance)).length;
+  const graded=records.filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade));
+  const hw=graded.length?graded.reduce((n,r)=>n+homeworkValues[r.homework_grade],0)/graded.length:null;
+  const ownTests=tests.filter(t=>scores.some(r=>r.test_id===t.id&&r.student_id===sid));
+  const className=classes.find(c=>c.id===student.class_id)?.name||'미배정';
+  const attendancePct=regular.length?(present/regular.length*100).toFixed(1)+'%':'—';
+  const homeworkPct=hw===null?'—':hw.toFixed(1)+'%';
+  const testRows=ownTests.map(t=>{const mine=scores.find(r=>r.test_id===t.id&&r.student_id===sid), all=scores.filter(r=>r.test_id===t.id), avg=all.reduce((v,r)=>v+Number(r.score),0)/all.length;return `<tr><td>${esc(t.test_date)}</td><td>${esc(t.test_name)}</td><td>${esc(mine.score)} / ${esc(t.max_score)}</td><td>${avg.toFixed(1)}</td></tr>`}).join('');
+  const recentOwn=await client.from('test_scores').select('test_id,score').eq('student_id',sid);if(recentOwn.error)throw recentOwn.error;
+   const recentIds=[...new Set((recentOwn.data||[]).map(r=>r.test_id))];let recentTestData=[];
+   if(recentIds.length){const rr=await client.from('monthly_tests').select('id,test_date,test_name,max_score,academy_average').in('id',recentIds);if(rr.error)throw rr.error;recentTestData=rr.data||[]}
+   const lastSix=recentTestData.sort((a,b)=>b.test_date.localeCompare(a.test_date)).slice(0,6).reverse();
+   const reportTrend=lastSix.map(t=>{const mine=recentOwn.data.find(x=>x.test_id===t.id);return {label:t.test_date.slice(0,7),student:mine?Number(mine.score)/Number(t.max_score)*100:null,average:t.academy_average==null?null:Number(t.academy_average)/Number(t.max_score)*100}});
+   const trendSvg=reportTrend.length?`<div style="margin:12px 0 22px;background:#f8fbfe;padding:12px;border-radius:10px">${statChart(reportTrend,[{key:'student',name:'개인 점수',color:'#398cc6'},{key:'average',name:'시험 당시 평균',color:'#d68c48'}],{labels:['개인 점수','시험 당시 평균']})}</div>`:'<p style="color:#64748b">등록된 시험이 없습니다.</p>';
+   const recRows=records.map(r=>`<tr><td>${esc(r.record_date)}</td><td>${esc(attendanceNames[r.attendance]||'미입력')}</td><td>${esc(r.homework_grade||'검사 안 함')}</td></tr>`).join('');
+  const report=`<article id="pilltop-report" style="box-sizing:border-box;width:794px;min-height:1123px;background:#fff;color:#1c2630;padding:58px 55px;font-family:Arial,'Malgun Gothic',sans-serif;font-size:13px;line-height:1.55"><div style="height:9px;border-radius:10px;background:#8cc7f2;margin-bottom:30px"></div><div style="font-size:13px;letter-spacing:2px;font-weight:700;color:#3976a0">PILTOP MATH</div><h1 style="font-size:29px;margin:8px 0 4px">월간 학습 리포트</h1><p style="color:#667787;margin:0 0 30px">${esc(month)} · 학생별 학습 기록</p><section style="border:1px solid #dbe6ef;border-radius:12px;padding:18px 20px;margin-bottom:18px"><b style="font-size:19px">${esc(student.name)}</b><div style="color:#64748b;margin-top:5px">${esc(student.school||'학교 미입력')} · ${esc(student.grade||'학년 미입력')} · ${esc(className)}</div></section><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px"><div style="background:#eff8fe;border-radius:12px;padding:17px"><div style="color:#557184">기록 기준 출석률</div><b style="font-size:25px">${attendancePct}</b><div style="font-size:11px;color:#64748b">출석 ${present}회 / 정규 기록 ${regular.length}회 · 보강 ${records.filter(r=>r.attendance==='makeup').length}회</div></div><div style="background:#eff8fe;border-radius:12px;padding:17px"><div style="color:#557184">숙제 평균</div><b style="font-size:25px">${homeworkPct}</b><div style="font-size:11px;color:#64748b">검사 ${graded.length}회 기준</div></div></div><h2 style="font-size:17px;border-bottom:2px solid #8cc7f2;padding-bottom:8px">월간 출결 · 숙제 기록</h2><table style="width:100%;border-collapse:collapse;margin-bottom:24px"><thead><tr style="background:#eff8fe"><th style="text-align:left;padding:9px">날짜</th><th style="text-align:left;padding:9px">출결</th><th style="text-align:left;padding:9px">숙제</th></tr></thead><tbody>${recRows||'<tr><td colspan="3" style="padding:12px">저장된 학습 기록이 없습니다.</td></tr>'}</tbody></table><h2 style="font-size:17px;border-bottom:2px solid #8cc7f2;padding-bottom:8px">최근 응시 시험 6회 · 성적 추이</h2>${trendSvg}<h2 style="font-size:17px;border-bottom:2px solid #8cc7f2;padding-bottom:8px">월간 시험 성적</h2><table style="width:100%;border-collapse:collapse"><thead><tr style="background:#eff8fe"><th style="text-align:left;padding:9px">날짜</th><th style="text-align:left;padding:9px">시험</th><th style="text-align:left;padding:9px">점수</th><th style="text-align:left;padding:9px">반 평균</th></tr></thead><tbody>${testRows||'<tr><td colspan="4" style="padding:12px">응시 기록이 없습니다.</td></tr>'}</tbody></table><p style="margin-top:32px;font-size:11px;color:#7b8794">※ 출석률은 입력된 정규 수업 기록 기준이며, 예정 수업일 전체를 반영한 확정 출석률이 아닙니다.</p><div style="margin-top:25px;border-top:1px solid #dbe6ef;padding-top:12px;font-size:11px;color:#7b8794;text-align:right">PILTOP MATH · ${esc(month)}</div></article>`;
+  if(format==='pdf'){
+   const w=window.open('','_blank');if(!w)throw Error('팝업이 차단되었습니다. 팝업을 허용해 주세요.');
+   w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(student.name)}_${esc(month)}_월간리포트</title><style>@page{size:A4;margin:0}body{margin:0;background:#fff}#pilltop-report{width:210mm!important;min-height:297mm!important;padding:15mm!important}td{border-bottom:1px solid #e6edf3;padding:8px 9px}.stat-chart svg{min-width:0!important;width:100%!important}.stat-chart{overflow:visible!important}@media print{button{display:none!important}}</style></head><body>${report}<button onclick="window.print()" style="position:fixed;right:20px;top:20px;padding:12px;background:#2679a9;color:white;border:0;border-radius:8px">PDF로 인쇄 / 저장</button></body></html>`);w.document.close();
+  }else{
+   if(!window.html2canvas){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';script.onload=resolve;script.onerror=()=>reject(Error('이미지 저장 라이브러리를 불러오지 못했습니다.'));document.head.appendChild(script)})}
+   const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;z-index:-1';host.innerHTML=report;document.body.appendChild(host);
+   try{const canvas=await window.html2canvas(host.firstElementChild,{scale:2,backgroundColor:'#ffffff'});const link=document.createElement('a');link.download=`${student.name}_${month}_월간리포트.png`;link.href=canvas.toDataURL('image/png');link.click()}finally{host.remove()}
+  }
+  if(notice)notice.textContent='리포트 생성 완료';
+ }catch(err){if(notice)notice.textContent='리포트 생성 실패: '+err.message;alert('리포트 생성 실패: '+err.message)}
+}
+
+/* 초기 시험 목록: 성적 관리 화면을 열 때마다 최신 데이터를 조회 */
+const originalScoreGo=go;
+go=function(p){if(p==='scores'){page=p;render();loadScoreTests().then(()=>{if(page==='scores')refreshTestOptions()}).catch(e=>scoreMsg('시험 목록 조회 실패: '+e.message,true))}else originalScoreGo(p)};
+
+
+/* 월간 통계: 읽기 전용. 기존 데이터 입력 기능은 변경하지 않습니다. */
+const statState={mode:'student',studentId:'',classId:'',month:localDate().slice(0,7),testId:'',loaded:false,busy:false,records:[],tests:[],scores:[],recentTests:[],recentScores:[]};
+function statMonths(month,n=6){const [y,m]=month.split('-').map(Number);return Array.from({length:n},(_,i)=>{const d=new Date(Date.UTC(y,m-n+i,1));return d.toISOString().slice(0,7)})}
+function statMonthEnd(month){const [y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,10)}
+function statMean(nums){return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null}
+function statFmt(v,suffix=''){return v===null||v===undefined?'—':Number(v).toFixed(1).replace(/\.0$/,'')+suffix}
+function statStudentLabel(s){return `${s.name} · ${s.school||'학교 미입력'} · ${s.grade||'학년 미입력'}`}
+function statNotice(text){const el=$('statMessage');if(el)el.textContent=text}
+function statOptions(items,value,label){return items.map(x=>`<option value="${esc(x.id)}" ${x.id===value?'selected':''}>${esc(label(x))}</option>`).join('')}
+function statisticsPage(){return `<h1>월간 학습 통계</h1><p class="muted">Supabase에 저장된 학습 기록과 시험 성적을 분석합니다. 통계는 관리자에게만 표시됩니다.</p><div class="stat-tabs"><button class="secondary ${statState.mode==='student'?'active':''}" onclick="statMode('student')">학생별 상세 통계</button><button class="secondary ${statState.mode==='class'?'active':''}" onclick="statMode('class')">반 전체 통계</button></div><div id="statView"></div>`+(setTimeout(renderStatView,0),'')}
+function statMode(mode){statState.mode=mode;statState.loaded=false;render()}
+function renderStatView(){
+ const el=$('statView');if(!el)return;
+ if(statState.mode==='student'){
+  el.innerHTML=`<section class="panel"><h2>학생별 월간 분석</h2><div class="stat-filter"><label>학생 선택<select id="statStudent"><option value="">학생 선택</option>${statOptions(students,statState.studentId,statStudentLabel)}</select></label><label>조회 월<input id="statMonth" type="month" value="${esc(statState.month)}"></label><button class="primary" onclick="fetchStatistics()">통계 조회</button></div><p class="record-help">월간 통계는 조회 전용입니다. 학부모 발송용 PDF·PNG는 「월간 리포트 작성」 메뉴에서 저장해 주세요.</p></section><div id="statResult" aria-live="polite"><p class="muted">학생과 조회 월을 선택해 주세요.</p></div><p id="statMessage" class="error" role="status"></p>`;
+ }else{
+  el.innerHTML=`<section class="panel"><h2>반 전체 시험 성적 분석</h2><div class="stat-filter"><label>반 선택<select id="statClass" onchange="statClassChanged(this.value)"><option value="">반 선택</option>${statOptions(classes,statState.classId,x=>x.name)}</select></label><label>조회 월<input id="statMonth" type="month" value="${esc(statState.month)}"></label><button class="primary" onclick="fetchStatistics()">통계 조회</button></div><p class="record-help">학생별 출결·숙제 평균은 이 화면에 표시하지 않습니다. 시험 점수와 최근 3개월 반 평균만 비교합니다.</p></section><div id="statResult" aria-live="polite"><p class="muted">반과 조회 월을 선택해 주세요.</p></div><p id="statMessage" class="error" role="status"></p>`;
+ }
+}
+function statClassChanged(id){statState.classId=id;statState.testId='';statState.loaded=false;const el=$('statResult');if(el)el.innerHTML='<p class="muted">통계 조회를 눌러 주세요.</p>'}
+async function statAll(table,columns,configure){
+ let out=[];
+ for(let from=0;from<10000;from+=1000){
+  let q=client.from(table).select(columns);q=configure(q);
+  const {data,error}=await q.range(from,from+999);
+  if(error)throw error;
+  out.push(...(data||[]));
+  if(!data||data.length<1000)return out;
+ }
+ throw Error('조회 기록이 너무 많습니다. 기간을 줄여 주세요.');
+}
+async function fetchStatistics(){
+ if(statState.busy)return;
+ const month=$('statMonth')?.value;
+ const sid=$('statStudent')?.value, cid=$('statClass')?.value;
+ if(!month||(statState.mode==='student'&&!sid)||(statState.mode==='class'&&!cid)){statNotice('학생 또는 반과 조회 월을 선택해 주세요.');return}
+ statState.month=month;if(sid)statState.studentId=sid;if(cid)statState.classId=cid;
+ const months=statMonths(month,statState.mode==='class'?3:6);const start=months[0]+'-01',end=statMonthEnd(month);
+ const el=$('statResult');el.innerHTML='<p class="muted">통계를 불러오는 중...</p>';statNotice('');statState.busy=true;
+ try{
+  const tests=await statAll('monthly_tests','id,class_id,test_name,test_date,max_score,academy_average',q=>q.gte('test_date',start).lt('test_date',end).order('test_date',{ascending:true}).order('id',{ascending:true}));
+  const relevant=statState.mode==='class'?tests.filter(t=>t.class_id===statState.classId):tests;
+  const records=statState.mode==='student'?await statAll('daily_records','student_id,class_id,record_date,attendance,homework_grade',q=>q.eq('student_id',statState.studentId).gte('record_date',month+'-01').lt('record_date',statMonthEnd(month)).order('record_date',{ascending:true})): [];
+  let scores=[];
+  const ids=relevant.map(t=>t.id);
+  for(let i=0;i<ids.length;i+=100){
+   const chunk=ids.slice(i,i+100);
+   scores.push(...await statAll('test_scores','test_id,student_id,score',q=>q.in('test_id',chunk).order('test_id',{ascending:true}).order('student_id',{ascending:true})));
+  }
+  if(statState.mode==='student'){
+   // Find the student's latest six actual attempts, independent of the selected month.
+   const ownAll=await statAll('test_scores','test_id,student_id,score',q=>q.eq('student_id',statState.studentId).order('test_id',{ascending:true}));
+   let ownTests=[];
+   const ownIds=[...new Set(ownAll.map(r=>r.test_id))];
+   for(let i=0;i<ownIds.length;i+=100){
+    const chunk=ownIds.slice(i,i+100);
+    ownTests.push(...await statAll('monthly_tests','id,class_id,test_name,test_date,max_score,academy_average',q=>q.in('id',chunk).order('test_date',{ascending:false})));
+   }
+   ownTests.sort((a,b)=>b.test_date.localeCompare(a.test_date)||b.id.localeCompare(a.id));
+   const latest=ownTests.slice(0,6).reverse();
+   let recentScores=[];
+   if(latest.length){
+    recentScores=await statAll('test_scores','test_id,student_id,score',q=>q.in('test_id',latest.map(t=>t.id)).order('test_id',{ascending:true}));
+   }
+   statState.recentTests=latest;statState.recentScores=recentScores;
+  }
+  statState.tests=relevant;statState.records=records;statState.scores=scores;statState.loaded=true;
+  if(statState.mode==='student')renderStudentStatistics();else renderClassStatistics();
+ }catch(e){el.innerHTML='';statNotice('통계 조회 실패: '+e.message)}
+ finally{statState.busy=false}
+}
+function statCard(label,value,sub=''){return `<div class="stat-card"><small>${esc(label)}</small><strong>${esc(value)}</strong><em>${esc(sub)}</em></div>`}
+function statChart(data,series,{max=100,bar=false,labels=[]}={}){
+ if(!data.length)return '<p class="muted">표시할 성적 데이터가 없습니다.</p>';
+ const W=Math.max(620,bar?data.length*72+100:620),H=285,L=52,R=24,T=22,B=58,PW=W-L-R,PH=H-T-B;
+ const x=i=>bar?L+PW*(i+.5)/data.length:L+PW*(data.length===1?.5:i/(data.length-1));
+ const y=v=>T+PH*(1-Math.max(0,Math.min(max,v))/max);
+ let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(labels.join(', ')||'성적 그래프')}">`;
+ for(let i=0;i<=4;i++){const val=max*i/4,Y=y(val);svg+=`<line x1="${L}" y1="${Y}" x2="${W-R}" y2="${Y}" stroke="#393939"/><text x="${L-9}" y="${Y+4}" text-anchor="end" fill="#aaa" font-size="11">${statFmt(val)}</text>`}
+ if(bar){
+  data.forEach((d,i)=>{const v=d[series[0].key];if(v===null||v===undefined)return;const bw=Math.min(45,PW/data.length*.6),X=x(i)-bw/2,Y=y(v);svg+=`<rect x="${X}" y="${Y}" width="${bw}" height="${T+PH-Y}" rx="4" fill="#8cc7f2"/><text x="${x(i)}" y="${Y-7}" fill="#eee" text-anchor="middle" font-size="11">${statFmt(v)}</text>`});
+ }else{
+  series.forEach(s=>{const pts=data.map((d,i)=>d[s.key]===null||d[s.key]===undefined?null:[x(i),y(d[s.key])]);let segment=[];function draw(){if(segment.length>1)svg+=`<polyline points="${segment.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;segment=[]}
+   pts.forEach(p=>{if(!p){draw();return}segment.push(p)});draw();
+   pts.forEach(p=>{if(p)svg+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${s.color}"/>`});
+  });
+ }
+ data.forEach((d,i)=>{const text=String(d.label??'');const short=text.length>9?text.slice(0,8)+'…':text;svg+=`<text x="${x(i)}" y="${H-31}" fill="#bbb" font-size="11" text-anchor="middle">${esc(short)}</text>`});
+ svg+='</svg>';
+ return `<div class="stat-chart">${svg}</div><div class="stat-legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+}
+function statMonthlyTrend(tests,scores,month,studentId=null,count=6){
+ const months=statMonths(month,count),byTest=new Map();
+ for(const s of scores){if(!byTest.has(s.test_id))byTest.set(s.test_id,[]);byTest.get(s.test_id).push(s)}
+ return months.map(m=>{
+  const matching=tests.filter(t=>t.test_date.startsWith(m));
+  const own=[],avg=[];
+  matching.forEach(t=>{const entries=byTest.get(t.id)||[];if(!entries.length)return;const max=Number(t.max_score);const mean=statMean(entries.map(s=>Number(s.score)/max*100));avg.push(t.academy_average!=null?Number(t.academy_average)/max*100:mean);if(studentId){const row=entries.find(s=>s.student_id===studentId);if(row)own.push(Number(row.score)/max*100)}});
+  return {label:m.slice(5)+'월',student:statMean(own),average:statMean(avg)};
+ });
+}
+function renderStudentStatistics(){
+ const el=$('statResult'),s=students.find(x=>x.id===statState.studentId);if(!s)return;
+ const rows=statState.records,regular=rows.filter(r=>r.attendance!=='makeup'),present=regular.filter(r=>['present','late'].includes(r.attendance)).length;
+ const rated=rows.filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade));
+ const hw=statMean(rated.map(r=>homeworkValues[r.homework_grade]));
+ const tests=statState.tests.filter(t=>statState.scores.some(r=>r.test_id===t.id&&r.student_id===s.id));
+ const monthly=tests.filter(t=>t.test_date.startsWith(statState.month));
+ const newest=[...monthly].sort((a,b)=>b.test_date.localeCompare(a.test_date))[0];
+ const examScores=newest?statState.scores.filter(x=>x.test_id===newest.id):[];
+ const own=examScores.find(x=>x.student_id===s.id);
+ const avg=newest?(newest.academy_average??statMean(examScores.map(x=>Number(x.score)))):null;
+ const trend=statState.recentTests.map(t=>{
+  const entries=statState.recentScores.filter(r=>r.test_id===t.id);
+  const mine=entries.find(r=>r.student_id===s.id);
+  const maximum=Number(t.max_score);
+  return {label:t.test_date.slice(0,7),
+   student:mine?Number(mine.score)/maximum*100:null,
+   average:t.academy_average!=null?Number(t.academy_average)/maximum*100:statMean(entries.map(r=>Number(r.score)/maximum*100))};
+ });
+ el.innerHTML=`<section class="panel"><h2>${esc(s.name)} 학생 <span class="muted">${esc(s.school||'학교 미입력')} · ${esc(s.grade||'학년 미입력')}</span></h2><div class="stat-cards">${statCard('기록 기준 출석률',regular.length?statFmt(present/regular.length*100,'%'):'—',`${present}/${regular.length}회 출석 · 보강 ${rows.filter(r=>r.attendance==='makeup').length}회`)}${statCard('숙제 평균',statFmt(hw,'%'),`검사한 ${rated.length}회만 반영 · 미검사 제외`)}${statCard('최근 시험 점수',own?statFmt(own.score,'점'):'—',newest?newest.test_name:'이번 달 시험 기록 없음')}${statCard('해당 시험 반 평균',statFmt(avg,'점'),newest?`${newest.max_score}점 만점`:'이번 달 시험 기록 없음')}</div><p class="record-help">출석률은 현재 저장된 정규 수업 기록만 기준으로 계산한 임시 수치입니다. 보강은 분모에서 제외하고 지각·결석은 출석으로 인정하지 않습니다. 정확한 출석률은 예정 수업일 연결 후 계산할 수 있습니다. 숙제 검사 안 함은 평균에서 제외되며 F(0%)와 다릅니다.</p></section><section class="panel"><h2>최근 응시 시험 6개 · 성적 추이</h2><p class="record-help">조회 월과 관계없이 실제 응시한 최신 시험 최대 6개를 날짜순으로 표시합니다. 시험 만점이 다르면 100점 기준 비율(%)로 환산하며, 각 시험의 반 평균과 비교합니다.</p>${statChart(trend,[{key:'student',name:'학생 점수',color:'#8cc7f2'},{key:'average',name:'해당 시험 반 평균',color:'#e7b27d'}],{labels:['학생 점수','반 평균']})}</section><section class="panel"><h2>선택 월 시험 기록</h2><div class="tablewrap"><table><thead><tr><th>날짜</th><th>시험명</th><th>개인 점수</th><th>반 평균</th><th>평균 대비</th></tr></thead><tbody>${monthly.map(t=>{const arr=statState.scores.filter(x=>x.test_id===t.id),mine=arr.find(x=>x.student_id===s.id),mean=t.academy_average??statMean(arr.map(x=>Number(x.score)));return `<tr><td data-label="날짜">${esc(t.test_date)}</td><td data-label="시험">${esc(t.test_name)}</td><td data-label="개인 점수">${mine?statFmt(mine.score,'점'):'—'}</td><td data-label="반 평균">${statFmt(mean,'점')}</td><td data-label="평균 대비">${mine&&mean!==null?statFmt(Number(mine.score)-mean,'점'):'—'}</td></tr>`}).join('')||'<tr><td colspan="5">이번 달 응시한 시험이 없습니다.</td></tr>'}</tbody></table></div></section>`;
+}
+function renderClassStatistics(){
+ const el=$('statResult'),cls=classes.find(x=>x.id===statState.classId);if(!cls)return;
+ const tests=statState.tests,monthly=tests.filter(t=>t.test_date.startsWith(statState.month)).sort((a,b)=>b.test_date.localeCompare(a.test_date));
+ if(!monthly.some(t=>t.id===statState.testId))statState.testId=monthly[0]?.id||'';
+ const test=tests.find(t=>t.id===statState.testId);
+ let html=`<section class="panel"><h2>${esc(cls.name)} · 시험별 성적</h2><label>시험 선택<select id="statTest" onchange="statState.testId=this.value;renderClassStatistics()"><option value="">시험 없음</option>${statOptions(monthly,statState.testId,t=>`${t.test_date} · ${t.test_name}`)}</select></label>`;
+ if(test){
+  const entries=statState.scores.filter(x=>x.test_id===test.id).map(x=>({...x,student:students.find(s=>s.id===x.student_id)})).sort((a,b)=>Number(b.score)-Number(a.score)||String(a.student?.name||'').localeCompare(String(b.student?.name||''),'ko'));
+  const avg=test.academy_average??statMean(entries.map(x=>Number(x.score))),highest=entries.length?Number(entries[0].score):null;
+  const data=entries.map((x,i)=>({label:x.student?.name||'미등록 학생',score:Number(x.score)}));
+  html+=`<div class="stat-cards">${statCard('반 평균',statFmt(avg,'점'),`${test.max_score}점 만점`)}${statCard('최고점',statFmt(highest,'점'))}${statCard('응시 인원',entries.length+'명','점수 입력 학생 기준')}${statCard('등록 학생',students.filter(s=>s.class_id===cls.id).length+'명')}</div><h2>학생별 시험 점수 · 높은 점수순</h2>${statChart(data,[{key:'score',name:'학생 점수',color:'#8cc7f2'}],{bar:true,max:Number(test.max_score)})}<p class="record-help">반 평균: ${statFmt(avg,'점')} · 미응시 및 점수 미입력 학생은 제외됩니다.</p><h2 style="margin-top:24px">점수 순위표</h2><div class="tablewrap"><table><thead><tr><th>순위</th><th>이름</th><th>학교</th><th>학년</th><th>점수</th></tr></thead><tbody>${entries.map(x=>{const rank=1+entries.filter(y=>Number(y.score)>Number(x.score)).length;return `<tr><td data-label="순위">${rank}위</td><td data-label="이름">${esc(x.student?.name||'미등록 학생')}</td><td data-label="학교">${esc(x.student?.school||'—')}</td><td data-label="학년">${esc(x.student?.grade||'—')}</td><td data-label="점수">${statFmt(x.score,'점')}</td></tr>`}).join('')||'<tr><td colspan="5">점수가 입력된 학생이 없습니다.</td></tr>'}</tbody></table></div>`;
+ }else html+='<p class="muted">선택한 월에 등록된 시험이 없습니다.</p>';
+ html+='</section>';
+ const trend=statMonthlyTrend(tests,statState.scores,statState.month,null,3);
+ html+=`<section class="panel"><h2>최근 3개월 반 평균 성적 추이</h2><p class="record-help">서로 만점이 다른 시험은 100점 기준 비율(%)로 환산합니다. 같은 달 여러 시험이 있으면 시험별 반 평균의 평균을 표시합니다.</p>${statChart(trend,[{key:'average',name:'반 평균',color:'#8cc7f2'}],{labels:['반 평균']})}</section>`;
+ el.innerHTML=html;
+}
+
+
+
+/* 적중모의고사 엑셀: 원본 파일은 서버에 올리지 않고 브라우저에서만 읽습니다. */
+const mockState={workbook:null,rows:[],period:'',grade:'',sheet:'',busy:false};
+async function mockLoadXlsx(){if(window.XLSX)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=resolve;script.onerror=()=>reject(Error('엑셀 분석 라이브러리를 불러오지 못했습니다.'));document.head.appendChild(script)})}
+function mockExamPage(){return `<h1>적중모의고사 엑셀 일괄 등록</h1><p class="muted">내신기간 출석부의 회차별 점수를 읽습니다. 학교가 달라도 같은 학년의 실제 응시자 평균으로 비교하며, 결시는 0점 처리하지 않습니다.</p><section class="panel"><h2>① 엑셀 파일 및 시트 선택</h2><label>기존 출석부 엑셀<input type="file" accept=".xlsx,.xls" onchange="mockReadFile(this.files[0])"></label><div class="fields"><label>시트<select id="mockSheet" onchange="mockParseSheet()"><option value="">파일을 선택해 주세요</option></select></label><label>시험 기간 키<input id="mockPeriod" placeholder="예: 2026-2-중간" onchange="mockParseSheet()"></label><label>학년<input id="mockGrade" readonly placeholder="시트명에서 자동 인식"></label></div><p class="record-help">예: 중1(26-2 중간). 1행의 '1회'~'8회' 점수 열을 인식합니다. 출석 열과 U열의 수식 평균은 가져오지 않고 점수로 재계산합니다.</p></section><section class="panel"><h2>② 학생 연결 및 등록 전 확인</h2><p id="mockStatus" class="muted">엑셀 파일을 선택해 주세요.</p><div id="mockPreview"></div><div class="actions"><button class="primary" id="mockSave" onclick="mockSave()" disabled>검증한 점수 일괄 저장</button></div></section>`}
+async function mockReadFile(file){if(!file)return;const status=$('mockStatus');try{status.textContent='엑셀 분석 중...';await mockLoadXlsx();mockState.workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});const sel=$('mockSheet');sel.innerHTML='<option value="">시트를 선택해 주세요</option>'+mockState.workbook.SheetNames.filter(n=>/^중[123]\s*\(\s*\d{2}-[12]\s*(?:중간|기말)\s*\)/.test(n)).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(sel.options.length>1){sel.selectedIndex=1;mockParseSheet()}else status.textContent='중1(26-2 중간) 형식의 시트를 찾지 못했습니다.'}catch(e){status.textContent='엑셀 읽기 실패: '+e.message}}
+function mockParseSheet(){const name=$('mockSheet')?.value;if(!name||!mockState.workbook)return;const match=name.match(/^중([123])\s*\(\s*(\d{2})-([12])\s*(중간|기말)\s*\)/);if(!match){$('mockStatus').textContent='시트명에서 학년과 시험 기간을 인식할 수 없습니다.';return}const period=`20${match[2]}-${match[3]}-${match[4]}`,grade=`중${match[1]}`;if(mockState.sheet!==name){$('mockPeriod').value=period;mockState.sheet=name}mockState.period=$('mockPeriod').value.trim();mockState.grade=grade;$('mockGrade').value=grade;const grid=XLSX.utils.sheet_to_json(mockState.workbook.Sheets[name],{header:1,defval:null,raw:true});const header=grid[0]||[];const columns=[];for(let c=0;c<header.length;c++){const h=String(header[c]??'').trim(),m=h.match(/^([1-8])회$/);if(m)columns.push({round:Number(m[1]),col:c})}if(columns.length!==8){$('mockStatus').textContent='1~8회 점수 열을 모두 찾지 못했습니다. 시트 양식을 확인해 주세요.';return}const rows=[];for(let r=2;r<grid.length;r++){const line=grid[r]||[],studentName=String(line[2]??'').trim(),school=String(line[3]??'').trim();if(!studentName||!school||!/^중[123]$/.test(String(line[1]??'').trim()))continue;const scores={};let bad='';for(const col of columns){const raw=line[col.col];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const v=Number(raw);if(!Number.isFinite(v)||v<0||v>100){bad=`${col.round}회 점수 오류`;break}scores[col.round]=v}if(!Object.keys(scores).length)continue;const candidates=students.filter(s=>s.name.replace(/\s/g,'')===studentName.replace(/\s/g,'')&&String(s.school||'').replace(/\s/g,'')===school.replace(/\s/g,'')&&s.grade===grade);rows.push({name:studentName,school,grade,scores,studentId:candidates.length===1?candidates[0].id:'',error:bad})}mockState.rows=rows;mockRender()}
+function mockRoundAvgs(){const out={};for(let n=1;n<=8;n++){const vals=mockState.rows.map(r=>r.scores[n]).filter(v=>Number.isFinite(v));out[n]=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null}return out}
+function mockRender(){const rows=mockState.rows,avgs=mockRoundAvgs();$('mockStatus').textContent=`${esc(mockState.sheet)} · ${rows.length}명 · 시험 기간 ${mockState.period} · 미연결 ${rows.filter(r=>!r.studentId).length}명`;const html=`<div class="tablewrap"><table><thead><tr><th>엑셀 학생</th><th>홈페이지 학생 연결</th>${Array.from({length:8},(_,i)=>`<th>${i+1}회</th>`).join('')}<th>학생 평균</th><th>확인</th></tr></thead><tbody>${rows.map((r,i)=>{const vals=Object.values(r.scores);return `<tr><td>${esc(r.name)}<br><small>${esc(r.school)} · ${esc(r.grade)}</small></td><td><select onchange="mockState.rows[${i}].studentId=this.value;mockUpdateSave()"><option value="">연결 필요</option>${students.filter(s=>s.grade===r.grade).map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(s.grade)}</option>`).join('')}</select></td>${Array.from({length:8},(_,j)=>`<td>${r.scores[j+1]??'—'}</td>`).join('')}<td>${(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1)}</td><td>${esc(r.error||'')}</td></tr>`}).join('')}<tr><th colspan="2">학년별 회차 평균</th>${Array.from({length:8},(_,j)=>`<th>${avgs[j+1]===null?'—':avgs[j+1].toFixed(1)}</th>`).join('')}<th colspan="2">응시자만 포함</th></tr></tbody></table></div>`;$('mockPreview').innerHTML=rows.length?html:'<p class="muted">등록할 점수가 없습니다.</p>';mockUpdateSave()}
+function mockUpdateSave(){const rows=mockState.rows,ids=rows.map(r=>r.studentId).filter(Boolean);$('mockSave').disabled=mockState.busy||!rows.length||rows.some(r=>!r.studentId||r.error)||new Set(ids).size!==ids.length||!/^(20\d{2})-[12]-(중간|기말)$/.test(mockState.period)}
+async function mockSave(){mockUpdateSave();if($('mockSave').disabled)return;const rows=mockState.rows,period=mockState.period,avg=mockRoundAvgs();const payload=rows.flatMap(r=>Object.entries(r.scores).map(([round,score])=>({student_id:r.studentId,period_key:period,grade:r.grade,school_at_exam:r.school,round_no:Number(round),score,grade_average:Number(avg[round].toFixed(4)),source_sheet:mockState.sheet})));if(!confirm(`${rows.length}명, ${payload.length}개 회차 점수를 저장할까요?\n기존 기록과 중복되면 덮어쓰지 않고 중단합니다.`))return;mockState.busy=true;mockUpdateSave();try{const ids=rows.map(r=>r.studentId);const {data:existing,error:readErr}=await client.from('mock_exam_scores').select('student_id,round_no').eq('period_key',period).in('student_id',ids);if(readErr)throw readErr;const keys=new Set((existing||[]).map(r=>r.student_id+'|'+r.round_no));const duplicates=payload.filter(r=>keys.has(r.student_id+'|'+r.round_no));if(duplicates.length)throw Error(`기존 점수 ${duplicates.length}건이 있어 저장을 중단했어. 기존 기록은 변경하지 않았어.`);const {error}=await client.from('mock_exam_scores').insert(payload);if(error)throw error;$('mockStatus').textContent=`저장 완료: ${rows.length}명, ${payload.length}개 점수. 기존 성적은 변경하지 않았습니다.`}catch(e){$('mockStatus').textContent='저장 실패: '+e.message}finally{mockState.busy=false;mockUpdateSave()}}
+
+/* 매쓰플랫 PDF 일괄 등록: PDF는 브라우저 안에서만 분석하고 원본을 서버로 전송하지 않습니다. */
+const mfState={items:[],busy:false};
+function mathflatBulkPage(){return `<h2>기존 PDF 일괄 등록</h2><p class="muted">성취도 평가 개인 리포트를 여러 개 선택하고, 시험 당시 반과 평균을 확인한 후 성적에 저장합니다. 먼저 제공된 SQL을 Supabase에서 1회 실행해야 합니다.</p><section class="panel"><h2>① PDF 선택</h2><input id="mfFiles" type="file" accept="application/pdf,.pdf" multiple onchange="mfReadFiles(this.files)"><p class="record-help">PDF 원본은 서버에 업로드하지 않고 브라우저에서 읽습니다. 점수와 시험 정보만 저장됩니다. 매쓰플랫 PDF의 보고서 작성일은 시험일이 아닐 수 있으므로 시험일을 직접 지정해 주세요.</p><div class="fields"><label>시험 날짜<input id="mfDate" type="date" value="${localDate()}"></label><label>시험명<input id="mfTestName" value="성취도 평가" maxlength="100"></label><label>만점<input id="mfMax" type="number" value="100" min="1" step="0.01"></label></div><div class="actions"><button class="secondary" onclick="mfReadFiles($('mfFiles').files)">PDF 다시 분석</button></div></section><section class="panel"><h2>② 추출 결과 확인</h2><p id="mfStatus" class="muted">파일을 선택하면 결과가 나타납니다.</p><div id="mfPreview"></div><div class="actions"><button id="mfSave" class="primary" onclick="mfSave()" disabled>확인한 성적 일괄 저장</button></div></section>`+(setTimeout(mfRender,0),'')}
+/* 통합 등록: 공통/심화 여러 학생 PDF를 한 화면에서 분류·저장 */
+const unifiedState={items:[],busy:false};
+function mathflatPage(){return `<h1>매쓰플랫 PDF 일괄 등록</h1><p class="muted">공통·심화 PDF를 여러 명 한 번에 선택하세요. 성취도 평가는 공통만 등록하면 됩니다. 기존 성적은 자동 변경하지 않습니다.</p><section class="panel"><div class="fields"><label>시험 유형<select id="ufKind" onchange="ufKindChanged()"><option value="monthly">월말평가</option><option value="achievement">성취도 평가</option></select></label><label>시험 날짜 (직접 선택)<input id="ufDate" type="date" value="${localDate()}"></label><label>시험명<input id="ufName" value="월말평가" maxlength="100"></label></div><label>매쓰플랫 PDF 여러 개 선택<input type="file" id="ufFiles" accept=".pdf,application/pdf" multiple onchange="ufReadFiles(this.files)"></label><p class="record-help">각 PDF의 공통/심화 여부와 학생을 확인하고, 문항 수·정답 수를 입력하세요. PDF 점수만으로 문항 수를 역산하지 않습니다. PDF 원본은 브라우저에서만 분석합니다.</p><p id="ufStatus" role="status"></p></section><section class="panel"><h2>등록 전 확인</h2><div id="ufPreview"></div><div class="actions"><button class="primary" id="ufSave" onclick="ufSave()" disabled>확인한 평가 일괄 저장</button></div></section>`+(setTimeout(ufRender,0),'')}
+function ufKindChanged(){const k=$('ufKind')?.value;if($('ufName'))$('ufName').value=k==='achievement'?'성취도 평가':'월말평가';ufRender()}
+async function ufReadFiles(files){if(!files?.length)return;unifiedState.items=[];unifiedState.busy=true;ufRender();try{await mfLoadPdfJs();for(const file of Array.from(files)){try{const doc=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;try{if(doc.numPages<2)throw Error('매쓰플랫 PDF는 2페이지 이상이어야 합니다.');const [p1,p2]=await Promise.all([mfPageLines(doc,1),mfPageLines(doc,2)]);const parsed=mfExtract(p1,p2);const avg=await mfExtractAcademyAverage(doc);const analysis=await mfGetAnalysis(doc);const matches=students.filter(s=>s.name.replace(/\s/g,'')===(parsed.name||'').replace(/\s/g,''));unifiedState.items.push({file:file.name,pdfName:parsed.name||'',studentId:matches.length===1?matches[0].id:'',part:/심화/.test(file.name)?'advanced':'common',course:parsed.reportedClass||'',score:parsed.score,average:avg.value??parsed.academyAverage,analysis,total:'',correct:'',error:''})}finally{await doc.destroy()}}catch(e){unifiedState.items.push({file:file.name,error:e.message,studentId:'',part:'common',total:'',correct:'',analysis:{}})}}}catch(e){alert('PDF 분석 오류: '+e.message)}finally{unifiedState.busy=false;ufRender()}}
+function ufRender(){const box=$('ufPreview'),btn=$('ufSave'),status=$('ufStatus');if(!box)return;const items=unifiedState.items;const achievement=$('ufKind')?.value==='achievement';if(status)status.textContent=unifiedState.busy?'PDF 분석 중...':`${items.length}개 파일 선택됨`;box.innerHTML=items.length?`<div class="tablewrap"><table><thead><tr><th>파일 / PDF 학생</th><th>학생 연결</th><th>평가 구분</th><th>과정</th><th>전체 문항</th><th>정답 수</th><th>PDF 점수</th></tr></thead><tbody>${items.map((r,i)=>`<tr><td>${esc(r.file)}<small class="muted">${esc(r.pdfName||r.error||'학생명 미확인')}</small></td><td><select onchange="unifiedState.items[${i}].studentId=this.value"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(s.grade||'')}</option>`).join('')}</select></td><td><select onchange="unifiedState.items[${i}].part=this.value"><option value="common" ${r.part==='common'?'selected':''}>공통</option>${achievement?'':`<option value="advanced" ${r.part==='advanced'?'selected':''}>심화</option>`}</select></td><td><input value="${esc(r.course||'')}" oninput="unifiedState.items[${i}].course=this.value" placeholder="예: 중2-1"></td><td><input type="number" min="1" step="1" value="${esc(r.total)}" oninput="unifiedState.items[${i}].total=this.value;ufSummary()"></td><td><input type="number" min="0" step="1" value="${esc(r.correct)}" oninput="unifiedState.items[${i}].correct=this.value;ufSummary()"></td><td>${r.score??'—'}</td></tr>`).join('')}</tbody></table></div><div id="ufSummary" class="notice"></div>`:'<p class="muted">PDF를 선택하면 학생별 분석 결과가 나타납니다.</p>';if(btn)btn.disabled=unifiedState.busy||!items.length;ufSummary()}
+function ufSummary(){const el=$('ufSummary');if(!el)return;const groups=new Map();for(const r of unifiedState.items){if(!r.studentId||r.total===''||r.correct==='')continue;const t=Number(r.total),c=Number(r.correct);if(!Number.isInteger(t)||!Number.isInteger(c)||t<1||c<0||c>t)continue;const g=groups.get(r.studentId)||{t:0,c:0};g.t+=t;g.c+=c;groups.set(r.studentId,g)}el.textContent=[...groups].map(([sid,g])=>`${students.find(s=>s.id===sid)?.name||'학생'}: ${g.c}/${g.t}문항 · ${(g.c/g.t*100).toFixed(2)}점`).join(' / ')||'문항 수와 정답 수를 입력하면 합산 점수가 표시됩니다.'}
+async function ufSave(){if(unifiedState.busy)return;const date=$('ufDate')?.value,name=$('ufName')?.value.trim(),kind=$('ufKind')?.value,items=unifiedState.items;if(!date||!name||!items.length){alert('시험일, 시험명, PDF를 확인해 주세요.');return}const seen=new Set(),groups=new Map(),rows=[];for(const r of items){const t=Number(r.total),c=Number(r.correct),s=students.find(x=>x.id===r.studentId),part=kind==='achievement'?'common':r.part;if(r.error||!s||r.total===''||r.correct===''||!Number.isInteger(t)||!Number.isInteger(c)||t<1||c<0||c>t){alert(`${r.file}: 학생 연결과 문항 수, 정답 수를 확인해 주세요.`);return}if(r.pdfName&&r.pdfName.replace(/\s/g,'')!==s.name.replace(/\s/g,'')){alert(`${r.file}: PDF 학생명과 선택 학생이 다릅니다. 확인 후 등록해 주세요.`);return}const key=s.id+'|'+part;if(seen.has(key)){alert(`${s.name}: 같은 평가 구분의 PDF가 두 개입니다. 중복 여부를 확인해 주세요.`);return}seen.add(key);const g=groups.get(s.id)||{t:0,c:0};g.t+=t;g.c+=c;groups.set(s.id,g);rows.push({student_id:s.id,exam_date:date,exam_name:name,exam_kind:kind,part_kind:part,course_name:r.course||null,total_questions:t,correct_questions:c,source_score:r.score,source_average:r.average,analysis:r.analysis||{},source_filename:r.file})}const preview=[...groups].map(([sid,g])=>`${students.find(s=>s.id===sid)?.name}: ${g.c}/${g.t} = ${(100*g.c/g.t).toFixed(2)}점`).join('\n');if(!confirm(`${groups.size}명, PDF ${rows.length}개를 저장할까요?\n${preview}\n\n기존에 같은 학생·시험일·시험명·구분으로 저장한 평가가 있으면 중복입니다.`))return;unifiedState.busy=true;ufRender();try{const ids=[...groups.keys()];const {data:existing,error:checkError}=await client.from('assessment_parts').select('student_id,part_kind,source_filename').eq('exam_date',date).eq('exam_name',name).in('student_id',ids);if(checkError)throw checkError;const collisions=(existing||[]).filter(x=>seen.has(x.student_id+'|'+x.part_kind));if(collisions.length)throw Error(`기존 평가 ${collisions.length}건과 중복됩니다. 기존 기록 보호를 위해 저장을 중단했습니다.`);const {error}=await client.from('assessment_parts').insert(rows);if(error)throw error;$('ufStatus').textContent=`저장 완료: ${groups.size}명 / PDF ${rows.length}개. 기존 시험 성적은 변경하지 않았습니다.`}catch(e){alert('저장 실패: '+e.message);if($('ufStatus'))$('ufStatus').textContent='저장 실패: '+e.message}finally{unifiedState.busy=false;if($('ufSave'))$('ufSave').disabled=false}}
+async function mfLoadPdfJs(){if(window.pdfjsLib)return;await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=resolve;sc.onerror=()=>reject(Error('PDF 분석 라이브러리를 불러오지 못했습니다.'));document.head.appendChild(sc)});window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+async function mfPageLines(doc,n){const page=await doc.getPage(n),content=await page.getTextContent();const items=content.items.filter(x=>x.str?.trim()).map(x=>({t:x.str.trim(),x:x.transform[4],y:x.transform[5]}));items.sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];for(const item of items){let line=lines.find(l=>Math.abs(l.y-item.y)<3);if(!line){line={y:item.y,items:[]};lines.push(line)}line.items.push(item)}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ').replace(/\s+/g,' ').trim())}
+// 매쓰플랫 2페이지의 3열(전국/학원/학년) 표는 위치를 기준으로 판독합니다.
+// PDF 텍스트가 한 줄로 합쳐지거나 순서가 달라도 학원 열의 점수만 선택합니다.
+async function mfExtractAcademyAverage(doc){
+ const page=await doc.getPage(2), content=await page.getTextContent();
+ const tokens=content.items.filter(i=>String(i.str||'').trim()).map(i=>({
+  text:String(i.str).trim(),x:Number(i.transform[4]),y:Number(i.transform[5]),width:Number(i.width||0)
+ }));
+ // PDF.js may split '81.6점' into '81.6' and '점', and may split '학원' as well.
+ // Group by baseline and reconstruct each visual row from left to right.
+ const rows=[];
+ for(const t of [...tokens].sort((a,b)=>b.y-a.y||a.x-b.x)){
+  let row=rows.find(r=>Math.abs(r.y-t.y)<5);
+  if(!row){row={y:t.y,items:[]};rows.push(row)}
+  row.items.push(t);
+ }
+ rows.forEach(r=>{r.items.sort((a,b)=>a.x-b.x);r.text=r.items.map(t=>t.text).join(' ')});
+ const averageRows=rows.filter(r=>/전체\s*평균|전\s*체\s*평\s*균/.test(r.text));
+ // '전국 / 학원 / 학년' are laid out in three columns. Find the middle
+ // '학원' column using its header, or the middle of three average values.
+ const academyHeader=rows.flatMap(r=>r.items).find(t=>t.text.replace(/\s/g,'')==='학원');
+ const scoreTokens=rows.flatMap(r=>r.items).filter(t=>/\d+(?:\.\d+)?/.test(t.text));
+ const scoreOf=t=>{const m=t.text.match(/(?:^|\D)(\d{1,3}(?:\.\d+)?)(?=\s*점|$)/);return m?Number(m[1]):null};
+ const plausible=t=>{const n=scoreOf(t);return n!==null&&n>=0&&n<=100};
+ // Prefer the row immediately below the '전체 평균' row. Don't assume
+ // the coordinate's Y direction, because different PDF engines differ.
+ for(const avgRow of averageRows){
+  const candidates=scoreTokens.filter(t=>plausible(t)&&Math.abs(t.y-avgRow.y)<35&&Math.abs(t.y-avgRow.y)>2);
+  const three=candidates.sort((a,b)=>a.x-b.x);
+  if(three.length>=3){
+   if(academyHeader){const mid=[...three].sort((a,b)=>Math.abs(a.x-academyHeader.x)-Math.abs(b.x-academyHeader.x))[0];if(mid)return {value:scoreOf(mid),debug:''}}
+   return {value:scoreOf(three[Math.floor(three.length/2)]),debug:''};
+  }
+ }
+ if(academyHeader){
+  const nearby=scoreTokens.filter(t=>plausible(t)&&Math.abs(t.x-academyHeader.x)<75&&Math.abs(t.y-academyHeader.y)<85&&Math.abs(t.y-academyHeader.y)>5)
+   .sort((a,b)=>Math.abs(a.y-academyHeader.y)-Math.abs(b.y-academyHeader.y));
+  if(nearby.length)return {value:scoreOf(nearby[0]),debug:''};
+ }
+ // Last fallback: full text in natural reading order (often a separate item per word).
+ const raw=content.items.map(i=>String(i.str||'')).join(' ').replace(/\s+/g,' ');
+ const match=raw.match(/학\s*원\s*전\s*체\s*평\s*균\s*(\d+(?:\.\d+)?)\s*점?/);
+ if(match)return {value:Number(match[1]),debug:''};
+ const debug=rows.map(r=>`y=${r.y.toFixed(1)}: ${r.items.map(t=>`[x=${t.x.toFixed(1)} ${t.text}]`).join(' ')}`).join('\n');
+ return {value:null,debug:debug||raw.slice(0,2000)};
+}
+function mfExtract(lines1,lines2){
+ const first=lines1.join('\n'),second=lines2.join('\n');
+ const reportIdx=lines1.findIndex(x=>/^REPORT\b/i.test(x));let name='';
+ if(reportIdx>=0)name=(lines1[reportIdx].replace(/^REPORT\s*/i,'').trim()||lines1[reportIdx+1]||'').trim();
+ if(!name){const j=lines1.findIndex(x=>/\[성취도\s*평가\]/.test(x));name=(j>0?lines1[j-2]:'').trim()}
+ const scoreLabel=lines2.findIndex(x=>/등급/.test(x)&&/점수/.test(x));let score=null;
+ if(scoreLabel>=0){for(let i=scoreLabel+1;i<Math.min(lines2.length,scoreLabel+6);i++){const nums=lines2[i].match(/\d+(?:\.\d+)?/g)||[];if(nums.length>=2&&Number(nums[0])<=9&&Number(nums[1])<=100){score=Number(nums[1]);break}}}
+ // The report's course is the course at exam time, not the student's current course.
+ const coursePattern=/(?:예비\s*)?(?:초|중|고)\s*\d\s*[-－–]\s*\d\s*반(?:\s*\([^)]*\))?/;
+ const courseLine=lines1.find(x=>/\[\s*성취도\s*평가\s*\]/.test(x))||'';
+ const classMatch=courseLine.match(coursePattern)||first.match(/\[\s*성취도\s*평가\s*\]\s*([^\n]+)/);
+ const reportedClass=(classMatch?.[0]||'').replace(/^\[\s*성취도\s*평가\s*\]\s*/,'').trim();
+ // PDF columns read as: 전국 전체 평균 81.6점 | 학원 전체 평균 81.6점 | 학년 전체 평균 96점.
+ // pdf.js merges same-y text fragments, so the label and value need not be adjacent.
+ let academyAverage=null;
+ const avgLines=lines2.filter(x=>/전체\s*평균/.test(x));
+ for(const line of avgLines){
+   const pairs=[...line.matchAll(/전체\s*평균\s*[:：]?\s*(\d+(?:\.\d+)?)\s*점?/g)].map(m=>Number(m[1]));
+   if(pairs.length>=3){academyAverage=pairs[1];break}
+   if(pairs.length===2&&/학원/.test(line)){academyAverage=pairs[1];break}
+   const explicit=line.match(/학원\s*전체\s*평균\s*[:：]?\s*(\d+(?:\.\d+)?)\s*점?/);
+   if(explicit){academyAverage=Number(explicit[1]);break}
+ }
+ return {name:name.replace(/\s/g,''),score,reportedClass,academyAverage,grade:null};
+}
+// PDF 글꼴 인코딩으로 단원명 사이에 섞인 고립 자모/구분 기호 정리.
+// 정답률과 원본 분석 데이터는 변경하지 않으며, 표시용 단원명만 정규화합니다.
+function mfCleanUnitName(value){
+ let s=String(value||'').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g,' ');
+ s=s.replace(/[│┃｜|¦]/g,' ')
+    .replace(/(^|\s)[ㅣㅏㅓㅗㅜㅡㆍ](?=\s|$)/g,' ')
+    .replace(/\s+/g,' ').trim();
+ // 원클릭보고서의 PDF 텍스트 추출 시 확인된 단어 분리 복구
+ s=s.replace(/제곱근의\s+뜻과\s+성질/g,'제곱근의 뜻과 성질')
+    .replace(/제곱근의\s+덧셈과\s+뺄셈/g,'제곱근의 덧셈과 뺄셈');
+ return s;
+}
+function mfCleanAnalysisText(value){
+ return String(value||'').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').split('\n').map(line=>{
+  if(line.includes('|')){
+   const parts=line.split(/\s*\|\s*/);
+   if(parts.length>=3)return [mfCleanUnitName(parts[0]),...parts.slice(1)].join(' | ');
+  }
+  return line.replace(/(^|[(:：])\s*([가-힣][^:：%]*?)\s*(?=[:：])/g,(whole,a,b)=>a+mfCleanUnitName(b));
+ }).join('\n');
+}
+function mfExtractAnalysis(pageLines){
+ const all=pageLines.flat();const units=[];
+ for(const line of all){
+  const m=line.match(/^\s*중\s*\d\s+(.+?)\s+(\d{1,3}(?:\.\d+)?)\s*%\s*$/);
+  if(m&&Number(m[2])<=100&&!units.some(x=>x.name===mfCleanUnitName(m[1])))units.push({name:mfCleanUnitName(m[1]),rate:Number(m[2])});
+ }
+ // 단원별 정답률이 없는 경우 빈 배열을 유지해 허위 분석을 막음
+ const weak=units.filter(x=>x.rate<80).sort((a,b)=>a.rate-b.rate);
+ const strong=units.filter(x=>x.rate>=90).sort((a,b)=>b.rate-a.rate);
+ const understanding=[...weak.slice(0,3).map(x=>`${x.name} | 보완 필요 | 해당 단원 정답률 ${x.rate}%, 오답 유형 재점검`),...strong.slice(0,2).map(x=>`${x.name} | 상 | 해당 단원 정답률 ${x.rate}%, 안정적`)].join('\n');
+ const review=weak.length?weak.slice(0,4).map(x=>`• ${x.name}: 정답률 ${x.rate}%로 확인되어 관련 개념과 오답 문항 복습 권장`).join('\n'):'• 단원별 정답률에서 80% 미만 단원이 확인되지 않았습니다. 오답 문항을 개별 점검해 주세요.';
+ return {units,understanding,review,range:units.length?`평가 단원 ${units.length}개 (${units[0].name} ~ ${units[units.length-1].name})`:'',source:'매쓰플랫 PDF 단원별 정답률'};
+}
+async function mfGetAnalysis(doc){const lines=[];for(let i=2;i<=Math.min(5,doc.numPages);i++)lines.push(await mfPageLines(doc,i));return mfExtractAnalysis(lines)}
+async function mfReadFiles(files){if(!files?.length)return;const status=$('mfStatus');if(status)status.textContent='PDF 분석 중...';mfState.items=[];mfState.busy=true;mfRender();try{await mfLoadPdfJs();for(const file of Array.from(files)){try{if(!/\.pdf$/i.test(file.name))throw Error('PDF 파일이 아닙니다.');const data=new Uint8Array(await file.arrayBuffer());const doc=await window.pdfjsLib.getDocument({data}).promise;if(doc.numPages<2)throw Error('2페이지 이상의 매쓰플랫 리포트가 아닙니다.');const [p1,p2]=await Promise.all([mfPageLines(doc,1),mfPageLines(doc,2)]);const parsed=mfExtract(p1,p2);const averageResult=await mfExtractAcademyAverage(doc);if(averageResult.value!==null)parsed.academyAverage=averageResult.value;parsed.averageDebug=averageResult.debug;parsed.analysis=await mfGetAnalysis(doc);if(!parsed.reportedClass){const fileClass=file.name.match(/(?:초|중|고)\s*\d\s*[-－–]\s*\d\s*반/);if(fileClass)parsed.reportedClass=fileClass[0]}const matches=students.filter(s=>s.name.replace(/\s/g,'')===parsed.name);mfState.items.push({file:file.name,...parsed,studentId:matches.length===1?matches[0].id:'',classId:classes.find(c=>c.name.replace(/\s/g,'').replace(/[－–]/g,'-')===parsed.reportedClass.replace(/\s/g,'').replace(/[－–]/g,'-'))?.id||'',error:parsed.score===null?'점수를 추출하지 못했습니다. 직접 입력해 주세요.':!parsed.name?'학생명을 찾지 못했습니다.':''});await doc.destroy()}catch(e){mfState.items.push({file:file.name,name:'',score:null,studentId:'',reportedClass:'',error:e.message})}}}catch(e){if(status)status.textContent='분석 실패: '+e.message}finally{mfState.busy=false;mfRender()}}
+function mfRender(){const box=$('mfPreview'),status=$('mfStatus'),btn=$('mfSave');if(!box)return;const items=mfState.items;status.textContent=mfState.busy?'PDF 분석 중...':items.length?`${items.length}개 파일 분석 완료 · 학생과 점수를 확인해 주세요.`:'파일을 선택해 주세요.';box.innerHTML=items.length?`<div class="tablewrap"><table><thead><tr><th>파일</th><th>PDF 학생명</th><th>연결 학생</th><th>점수</th><th>시험 당시 평균</th><th>시험 당시 반</th><th>상태</th></tr></thead><tbody>${items.map((r,i)=>`<tr><td data-label="파일">${esc(r.file)}</td><td data-label="이름">${esc(r.name||'미확인')}</td><td data-label="연결 학생"><select onchange="mfState.items[${i}].studentId=this.value"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(classes.find(c=>c.id===s.class_id)?.name||'미배정')}</option>`).join('')}</select></td><td data-label="점수"><input type="number" min="0" step="0.01" value="${r.score??''}" oninput="mfState.items[${i}].score=this.value"></td><td data-label="평균"><input type="number" min="0" max="100" step="0.01" value="${r.academyAverage??''}" oninput="mfState.items[${i}].academyAverage=this.value"></td><td data-label="반"><select onchange="mfState.items[${i}].classId=this.value"><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${c.id===r.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select><small class="muted">PDF: ${esc(r.reportedClass)}</small></td><td data-label="상태" class="${r.error?'error':'success'}">${esc(r.error||(!r.classId||r.academyAverage==null?'반·평균 확인 필요':'확인 완료'))}${r.academyAverage==null&&r.averageDebug?`<details><summary>PDF 추출 진단 보기 (눌러서 펼치기)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;font-size:12px;user-select:text">${esc(r.averageDebug)}</pre><button type="button" class="secondary" onclick="navigator.clipboard.writeText(mfState.items[${i}].averageDebug).then(()=>alert('진단 텍스트 복사 완료')).catch(()=>alert('복사 실패: 내용을 직접 선택해 복사해 주세요.'))">진단 내용 복사</button></details>`:''}</td></tr>`).join('')}</tbody></table></div>`:'';if(btn)btn.disabled=mfState.busy||!items.length}
+async function mfSave(){if(mfState.busy)return;const date=$('mfDate')?.value,name=$('mfTestName')?.value.trim(),max=Number($('mfMax')?.value);if(!date||!name||!Number.isFinite(max)||max<=0){alert('시험 날짜, 시험명, 만점을 확인해 주세요.');return}const seen=new Set(),groups=new Map();for(const r of mfState.items){const score=Number(r.score);if(!r.studentId||r.score===null||r.score===''||!Number.isFinite(score)||score<0||score>max){alert(`${r.file}: 학생 연결과 점수를 확인해 주세요.`);return}if(seen.has(r.studentId)){alert('같은 학생이 여러 파일에 있습니다. 중복 파일을 제거한 후 다시 선택해 주세요.');return}seen.add(r.studentId);const s=students.find(x=>x.id===r.studentId);const classId=r.classId;if(!classId){alert(`${s?.name||r.name}: 시험 당시 반을 선택해 주세요.`);return}const average=r.academyAverage===''||r.academyAverage==null?null:Number(r.academyAverage);if(average===null){alert(`${r.file}: PDF 평균을 추출하지 못했습니다. 시험 당시 평균을 입력해 주세요.`);return}if(average!==null&&(!Number.isFinite(average)||average<0||average>max)){alert(`${r.file}: 평균 점수를 확인해 주세요.`);return}if(!groups.has(classId))groups.set(classId,{rows:[],averages:[]});groups.get(classId).rows.push({student_id:s.id,score});if(average!==null)groups.get(classId).averages.push(average)}if(!confirm(`${seen.size}명의 ${name} 성적을 ${date} 날짜로 저장할까요?\n시험 당시 반별로 저장됩니다. 같은 시험의 기존 점수는 덮어쓸 수 있으니 확인해 주세요.`))return;mfState.busy=true;mfRender();const status=$('mfStatus');let saved=0;try{for(const [classId,group] of groups){const rows=group.rows;const uniqueAverages=[...new Set(group.averages.map(x=>Number(x.toFixed(2))))];if(uniqueAverages.length>1)throw Error('같은 반·시험 PDF의 평균이 서로 다릅니다. 파일과 시험 날짜를 확인해 주세요.');const importedAverage=uniqueAverages[0]??null;const {data:found,error:lookupError}=await client.from('monthly_tests').select('id,max_score,academy_average').eq('class_id',classId).eq('test_name',name).eq('test_date',date);if(lookupError)throw lookupError;if(found.length>1)throw Error('같은 반에 동일한 시험이 중복 등록되어 있습니다. 성적 관리에서 먼저 정리해 주세요.');let id;if(found.length){if(Number(found[0].max_score)!==max)throw Error('기존 시험의 만점과 업로드 만점이 다릅니다.');id=found[0].id;if(importedAverage!==null){if(found[0].academy_average!=null&&Math.abs(Number(found[0].academy_average)-importedAverage)>0.01){const oldAverage=Number(found[0].academy_average);if(!confirm(`기존 시험의 저장 평균과 PDF 평균이 다릅니다.\n\n시험: ${name} (${date})\n반: ${classes.find(c=>c.id===classId)?.name||'반 정보 없음'}\n기존 평균: ${oldAverage.toFixed(1)}점\nPDF 평균: ${importedAverage.toFixed(1)}점\n\nPDF 평균으로 변경하고 성적을 저장할까요?\n※ 이 시험에 연결된 다른 학생에게도 변경된 평균이 표시됩니다.\n※ 시험 날짜와 반이 정확한지 먼저 확인해 주세요.`))throw Error('평균 변경을 취소했습니다. 기존 데이터는 유지됩니다.');}const updated=await client.from('monthly_tests').update({academy_average:importedAverage}).eq('id',id);if(updated.error)throw updated.error}}else{const {data,error}=await client.from('monthly_tests').insert({class_id:classId,test_name:name,test_date:date,max_score:max,academy_average:importedAverage}).select('id').single();if(error)throw error;id=data.id}const {error}=await client.from('test_scores').upsert(rows.map(r=>({test_id:id,...r})),{onConflict:'test_id,student_id'});if(error)throw error;
+ // 분석 정보는 성적과 별도 저장. 실패해도 기존 성적 등록은 유지.
+ const meta=mfState.items.filter(x=>x.classId===classId&&x.analysis?.units?.length).map(x=>({test_id:id,student_id:x.studentId,analysis:x.analysis}));
+ if(meta.length){const mr=await client.from('mathflat_report_analyses').upsert(meta,{onConflict:'test_id,student_id'});if(mr.error)throw Error('성적은 저장됐지만 PDF 단원 분석 저장 실패: '+mr.error.message)}
+ saved+=rows.length}status.textContent=`저장 완료! ${saved}명 성적 반영. 성적 관리와 월간 통계에서 확인해 주세요.`;await loadScoreTests()}catch(e){status.textContent=`저장 중 오류 (${saved}명 처리 후): ${e.message}`;alert('저장 오류: '+e.message)}finally{mfState.busy=false;const btn=$('mfSave');if(btn)btn.disabled=false}}
+
+
+/* 공통·심화 평가 등록: 별도 테이블에 저장, 기존 월간 시험 및 점수 변경 없음. */
+/* 이전 단일 학생 평가 등록 경로 제거: 매쓰플랫 PDF 통합 등록(ufSave)만 사용 */
+function parentLinksPage(){return `<h1>학부모 개인 링크 관리</h1><p class="notice">링크는 학생별로 발급됩니다. 재발급하면 이전 링크가 즉시 무효화됩니다. 공개 리포트는 발행한 월만 조회할 수 있습니다.</p><section class="panel"><label>학생 선택<select id="parentStudent"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.school||'')} · ${esc(s.grade||'')}</option>`).join('')}</select></label><div class="actions"><button class="primary" onclick="parentIssue()">새 링크 발급 / 기존 링크 교체</button><button class="secondary" onclick="parentRevoke()">링크 폐기</button></div><label>학부모에게 전달할 주소<input id="parentLinkOutput" readonly placeholder="링크 발급 후 표시" style="width:100%"></label><button class="secondary" onclick="parentCopy()">주소 복사</button><p id="parentLinkStatus" role="status"></p></section><section class="panel"><h2>월별 출결 공개 확정</h2><p class="muted">엑셀 업로드 및 출결 검토가 끝난 월만 학부모에게 공개됩니다. 현재 월은 확정할 수 없습니다.</p><div class="fields"><label>확정할 월<input type="month" id="parentAttendanceMonth" value="${localDate().slice(0,7)}"></label></div><div class="actions"><button class="primary" onclick="parentAttendanceConfirm(true)">이 월 출결 확정</button><button class="secondary" onclick="parentAttendanceConfirm(false)">확정 취소</button></div><p id="parentAttendanceStatus" role="status"></p></section><p class="muted">이 링크가 작동하려면 parent.html을 GitHub 저장소의 index.html과 같은 폴더에 배포해야 합니다.</p>`}
+async function parentAttendanceConfirm(confirmed){const month=$('parentAttendanceMonth')?.value;const msg=$('parentAttendanceStatus');if(!/^\d{4}-\d{2}$/.test(month||'')){msg.textContent='월을 선택해 주세요.';return}if(confirmed&&month>=localDate().slice(0,7)){msg.textContent='현재 월이나 미래 월은 확정할 수 없습니다.';return}if(!confirm(`${month} 출결을 ${confirmed?'학부모에게 공개 확정':'비공개로 전환'}할까요?`))return;try{const {error}=await client.rpc('piltop_set_attendance_month',{p_month:month,p_confirmed:confirmed});if(error)throw error;msg.textContent=confirmed?'출결 공개 확정 완료':'출결 비공개 전환 완료'}catch(e){msg.textContent='처리 실패: '+e.message}}
+function parentMsg(message){const e=$('parentLinkStatus');if(e)e.textContent=message}
+function parentSelected(){const sid=$('parentStudent')?.value;if(!sid)throw Error('학생을 선택해 주세요.');return sid}
+async function parentIssue(){try{const sid=parentSelected();if(!confirm('새 링크를 발급하면 이전 링크는 사용할 수 없습니다. 계속할까요?'))return;const {data,error}=await client.rpc('piltop_issue_parent_link',{p_student_id:sid});if(error)throw error;const c=JSON.parse(localStorage.getItem(configKey)||'{}');const hash=new URLSearchParams({url:c.url,key:c.key,token:data});const link=new URL('parent.html',location.href);link.hash=hash.toString();$('parentLinkOutput').value=link.href;parentMsg('새 링크 발급 완료. 주소를 학부모님께 전달하세요.')}catch(e){parentMsg('발급 실패: '+e.message)}}
+async function parentRevoke(){try{const sid=parentSelected();if(!confirm('이 학생의 학부모 링크를 즉시 폐기할까요?'))return;const {error}=await client.rpc('piltop_revoke_parent_link',{p_student_id:sid});if(error)throw error;$('parentLinkOutput').value='';parentMsg('링크 폐기 완료.')}catch(e){parentMsg('폐기 실패: '+e.message)}}
+function parentCopy(){const v=$('parentLinkOutput')?.value;if(!v)return parentMsg('먼저 링크를 발급해 주세요.');navigator.clipboard?.writeText(v).then(()=>parentMsg('링크를 복사했어.')).catch(()=>parentMsg('복사할 수 없어. 주소를 직접 선택해서 복사해 주세요.'))}
+function parentReportSnapshot(){if(!reportEditState.loaded)throw Error('먼저 리포트를 불러와 주세요.');const st=students.find(s=>s.id===reportEditState.studentId);if(!st)throw Error('학생을 찾을 수 없습니다.');const records=reportEditState.records||[];const attended=records.filter(r=>['present','late','absent'].includes(r.attendance));const graded=records.filter(r=>Object.hasOwn(homeworkValues,r.homework_grade));const mean=graded.length?graded.reduce((a,r)=>a+homeworkValues[r.homework_grade],0)/graded.length:null;const mock=reportEditState.mode==='mock';const monthly=reportEditState.monthly||[];const combined=reportEditState.combinedAssessment;return {kind:mock?'mock':'regular',month:reportEditState.month,student_name:st.name,school:st.school,grade:st.grade,attendance_pct:attended.length?Math.round(attended.filter(r=>r.attendance!=='absent').length/attended.length*100):null,homework_pct:mean==null?null:Math.round(mean*10)/10,homework_completed:graded.filter(r=>r.homework_grade==='A').length,homework_count:graded.length,materials:mock?($('reMockMaterials')?.value||''):reVal('textbooks'),progress:mock?'내신 대비':reVal('progress'),progress_pct:mock?null:Number(document.querySelector('[name="re_progress_pct"]')?.value||0),evaluation_range:mock?'':reVal('evaluation_range'),understanding:mock?'':reVal('understanding'),review_points:mock?'':reVal('review_points'),notice:reVal('notice'),score:mock?null:(combined?.score??monthly[0]?.score??null),score_average:mock?null:(monthly[0]?.test?.academy_average??null),mock_period:mock?reportEditState.mockPeriod:null,mock_rows:mock?(reportEditState.mockRows||[]).map(r=>({round:r.round_no,score:r.score,average:r.grade_average})):[]}}
+async function parentPublish(){try{const snapshot=parentReportSnapshot();if(!reportEditState.saved?.id)throw Error('먼저 임시저장 버튼을 눌러 주세요.');if(!confirm(`${snapshot.month} 리포트를 학부모 링크에 공개할까요?`))return;const {error}=await client.rpc('piltop_publish_report',{p_student_id:reportEditState.studentId,p_month:reportEditState.month,p_snapshot:snapshot});if(error)throw error;reMsg('발행 완료! 서버에 저장된 리포트와 최신 성적·출결로 공개 내용이 생성됐어. 학부모 링크에서 확인해 줘.')}catch(e){reMsg('발행 실패: '+e.message,true)}}
+async function parentUnpublish(){try{if(!reportEditState.loaded)throw Error('리포트를 먼저 불러와 주세요.');if(!confirm('이 달의 리포트를 학부모 링크에서 숨길까요?'))return;const {error}=await client.rpc('piltop_unpublish_report',{p_student_id:reportEditState.studentId,p_month:reportEditState.month});if(error)throw error;reMsg('발행 취소 완료. 임시저장 데이터는 유지돼.')}catch(e){reMsg('발행 취소 실패: '+e.message,true)}}
+
+boot();
+
+
+/* 월간 리포트 작성 — Supabase 저장, 학부모 공개는 별도 보안 구현 전까지 비활성 */
+const reportEditState={studentId:'',month:localDate().slice(0,7),loaded:false,mode:'regular',mockRows:[],mockPeriod:'',mockMaterials:''};
+const reportFields=[['progress','학습 진도'],['textbooks','사용 교재'],['evaluation_range','평가 범위'],['units','학습 단원 (한 줄에 하나)'],['understanding','단원별 학습 이해도 (한 줄에 하나: 단원 | 이해도 | 학습 상태)'],['review_points','TEST 단원별 분석 및 복습 포인트'],['notice','학습 안내 및 공지사항']];
+const defaultCourseUnits={
+ '중1-1':['소인수분해','정수와 유리수','문자와 식','일차방정식','좌표평면과 그래프'],
+ '중1-2':['기본 도형','작도와 합동','평면도형','입체도형','자료의 정리와 해석'],
+ '중2-1':['유리수와 순환소수','식의 계산','일차부등식','연립일차방정식','일차함수'],
+ '중2-2':['삼각형의 성질','사각형의 성질','도형의 닮음','피타고라스 정리','확률'],
+ '중3-1':['제곱근과 실수','다항식의 곱셈과 인수분해','이차방정식','이차함수'],
+ '중3-2':['삼각비','원의 성질','통계'],
+ '공수1':['다항식','방정식과 부등식','경우의 수','행렬']
+};
+const extraCourseUnits={
+ '공통수학1':['다항식','방정식과 부등식','경우의 수','행렬'],
+ '공통수학2':['도형의 방정식','집합과 명제','함수와 그래프'],
+ '대수':['지수와 로그','지수함수와 로그함수','삼각함수','수열'],
+ '미적분Ⅰ':['함수의 극한과 연속','미분','적분'],
+ '확률과 통계':['경우의 수','확률','통계'],
+ '기하':['이차곡선','공간도형과 공간좌표','벡터'],
+ '미적분Ⅱ':['수열의 극한','미분법','적분법'],
+ '경제 수학':['수와 경제생활','수열과 금융','함수와 경제','미분과 경제'],
+ '인공지능 수학':['인공지능과 수학','자료의 표현','분류와 예측','최적화'],
+ '직무 수학':['직무와 수학','수량과 변화','도형과 측정','자료와 가능성'],
+ '수학과 문화':['수학과 예술','수학과 생활','수학과 사회'],
+ '실용 통계':['자료의 수집과 정리','자료의 분석','통계적 추론'],
+ '수학과제 탐구':['탐구 계획','탐구 수행','결과 정리'],
+ '수학Ⅰ':['지수함수와 로그함수','삼각함수','수열'],
+ '수학Ⅱ':['함수의 극한과 연속','미분','적분'],
+ '미적분':['수열의 극한','미분법','적분법']
+};
+const allReportCourses={...defaultCourseUnits,...extraCourseUnits};
+function reCourseInfo(){const st=students.find(s=>s.id===reportEditState.studentId);const c=classes.find(x=>x.id===st?.class_id);const course=$('reCourse')?.value||reportEditState.course||'';const units=allReportCourses[course]||[];return {c,course,units};}
+function reProgressUI(saved){const raw=saved.progress||'';const match=raw.match(/^\[학습과정:([^\]]+)\]/);const previous=match?.[1]||'';const className=classes.find(c=>c.id===students.find(s=>s.id===reportEditState.studentId)?.class_id)?.name||'';const fallback=Object.keys(allReportCourses).find(k=>className.includes(k))||'';const selected=allReportCourses[previous]?previous:(reportEditState.course||fallback);reportEditState.course=selected;
+ const options=Object.keys(allReportCourses).map(c=>`<option value="${esc(c)}" ${c===selected?'selected':''}>${esc(c)}</option>`).join('');
+ return `<div class="fields"><label>현재 학습 과정 (소속 반과 무관)<select id="reCourse" onchange="reCourseChanged()"><option value="">과정 선택</option>${options}</select></label><label>현재 학습 단원<select id="reCurrentUnit" onchange="reUpdateProgress()"><option value="">먼저 과정을 선택해 주세요</option></select></label><label>현재 단원 진행 상태<select id="reUnitStage" onchange="reUpdateProgress()"><option value="start" ${saved.unit_stage==='start'?'selected':''}>시작</option><option value="middle" ${saved.unit_stage==='middle'?'selected':''}>진행 중</option><option value="done" ${saved.unit_stage==='done'?'selected':''}>완료</option></select></label><label>자동 계산 진도율<input name="re_progress_pct" readonly value="${saved.progress_pct??''}" placeholder="단원을 선택해 주세요"></label></div><p class="record-help">소속 반과 관계없이 과목을 선택할 수 있어요. 현재는 대단원 수 기준의 대략적인 진도율입니다. 과목별 단원 목록은 기본 예시이므로 실제 진도에 맞게 확인해 주세요.</p>`;
+}
+function reCourseChanged(savedUnit=''){const {units}=reCourseInfo();reportEditState.course=$('reCourse')?.value||'';const sel=$('reCurrentUnit');if(!sel)return;sel.innerHTML='<option value="">단원 선택</option>'+units.map((u,i)=>`<option value="${i}" ${savedUnit===u?'selected':''}>${esc(u)}</option>`).join('');reUpdateProgress();}
+function reUpdateProgress(){const {units,course}=reCourseInfo();const idx=$('reCurrentUnit')?.value,stage=$('reUnitStage')?.value;const pct=document.querySelector('[name="re_progress_pct"]');if(!pct)return;const i=idx===''?-1:Number(idx);pct.value=i<0||!units.length?'':Math.round((i+(stage==='done'?1:stage==='middle'?.5:0))/units.length*100);const prog=document.querySelector('[name="re_progress"]');if(prog&&i>=0){prog.value=`[학습과정:${course}] ${units[i]} (${({start:'시작',middle:'진행 중',done:'완료'}[stage])})`;}}
+function reportEditorPage(){return `<h1>월간 학습 리포트 작성</h1><p class="muted">학부모 발송용 월간 리포트를 작성하고 PDF·PNG로 저장합니다. 성적 추이 그래프는 향후 학부모 개인 링크에서 제공합니다. 임시저장한 리포트는 학부모에게 공개되지 않습니다.</p><section class="panel"><div class="fields"><label>학생 선택<select id="reStudent"><option value="">학생 선택</option>${students.map(s=>`<option value="${esc(s.id)}" ${reportEditState.studentId===s.id?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(s.grade||'')}</option>`).join('')}</select></label><label>작성 월<input id="reMonth" type="month" value="${esc(reportEditState.month)}"></label><label>불러오기<button class="primary" onclick="reLoad()">리포트 불러오기</button></label></div><p class="record-help">저장된 출결·숙제·시험 성적을 불러옵니다. 진도율은 현재 학습 단원과 진행 상태로 계산합니다. PDF 단원 분석은 매쓰플랫 등록 정보에서 불러옵니다.</p></section><section id="reEditor"></section><section class="panel"><h3>학부모 공개 관리</h3><p class="muted">임시저장은 비공개입니다. 저장 후 발행 버튼을 누른 월의 리포트만 학부모 링크에서 보입니다.</p><button class="primary" onclick="parentPublish()">현재 리포트 발행</button> <button class="secondary" onclick="parentUnpublish()">현재 월 발행 취소</button></section><p id="reMessage" role="status"></p>`}
+function reMsg(s,err=false){const el=$('reMessage');if(el){el.className=err?'error':'success';el.textContent=s}}
+function reVal(name){return String(document.querySelector(`[name="re_${name}"]`)?.value||'').trim()}
+function reCleanDisplayText(v){
+ return String(v??'').normalize('NFC')
+  .replace(/[\u0000-\u001f\u007f]/g,ch=>ch==='\n'||ch==='\t'||ch==='\r'?ch:' ')
+  .replace(/[│┃｜¦]/g,' ')
+  .replace(/(^|\s)[ㅣㅏㅓㅗㅜㅡㆍ](?=\s|$)/g,' ')
+  .replace(/\r\n?/g,'\n')
+  .replace(/[^\S\n]{2,}/g,' ')
+  .replace(/[^\S\n]*\n[^\S\n]*/g,'\n')
+  .replace(/[^\S\n]+([,.:;])/g,'$1');
+}
+function reEscapeNewlines(v){return esc(reCleanDisplayText(v)).replace(/\n/g,'<br>')}
+async function reLoad(){const sid=$('reStudent')?.value,month=$('reMonth')?.value;if(!sid||!/^\d{4}-\d{2}$/.test(month)){reMsg('학생과 작성 월을 선택해 주세요.',true);return}reportEditState.studentId=sid;reportEditState.month=month;reMsg('학습 기록을 불러오는 중...');try{
+const [saved,records,scores]=await Promise.all([
+ client.from('monthly_learning_reports').select('*').eq('student_id',sid).eq('report_month',month).maybeSingle(),
+ client.from('daily_records').select('record_date,attendance,homework_grade').eq('student_id',sid).gte('record_date',month+'-01').lt('record_date',statMonthEnd(month)).order('record_date'),
+ client.from('test_scores').select('test_id,score').eq('student_id',sid)
+]);for(const r of [saved,records,scores])if(r.error)throw r.error;
+const rs=records.data||[],regular=rs.filter(r=>['present','late','absent'].includes(r.attendance)),attended=regular.filter(r=>['present','late'].includes(r.attendance));const graded=rs.filter(r=>Object.hasOwn(homeworkValues,r.homework_grade));const hAvg=graded.length?graded.reduce((a,r)=>a+homeworkValues[r.homework_grade],0)/graded.length:null;
+const ids=[...new Set((scores.data||[]).map(x=>x.test_id))];let tests=[];if(ids.length){const r=await client.from('monthly_tests').select('id,test_date,test_name,max_score,academy_average,class_id').in('id',ids);if(r.error)throw r.error;tests=r.data||[]}
+const own=(scores.data||[]).map(sc=>({...sc,test:tests.find(t=>t.id===sc.test_id)})).filter(x=>x.test);const monthly=own.filter(x=>x.test.test_date.startsWith(month)).sort((a,b)=>b.test.test_date.localeCompare(a.test.test_date));const lastSix=[...own].sort((a,b)=>b.test.test_date.localeCompare(a.test.test_date)).slice(0,6).reverse();
+const avgText=monthly.map(x=>`${x.test.test_date} ${x.test.test_name}: ${x.score}점 / 평균 ${x.test.academy_average==null?'미등록':Number(x.test.academy_average).toFixed(1)+'점'}`).join('\n')||'해당 월 응시 시험 없음';
+let analysis=null;const latestWithAnalysis=[...monthly].sort((a,b)=>b.test.test_date.localeCompare(a.test.test_date));
+ if(latestWithAnalysis.length){const a=await client.from('mathflat_report_analyses').select('analysis').eq('student_id',sid).in('test_id',latestWithAnalysis.map(x=>x.test_id));if(a.error)throw a.error;analysis=a.data?.[0]?.analysis||null;}
+ let combinedAssessment=null;try{const ap=await client.from('assessment_parts').select('*').eq('student_id',sid).gte('exam_date',month+'-01').lt('exam_date',statMonthEnd(month)).order('exam_date',{ascending:false});if(!ap.error&&ap.data?.length){const first=ap.data[0],group=ap.data.filter(x=>x.exam_date===first.exam_date&&x.exam_name===first.exam_name);const total=group.reduce((a,x)=>a+Number(x.total_questions),0),correct=group.reduce((a,x)=>a+Number(x.correct_questions),0);if(total>0)combinedAssessment={score:Number((correct/total*100).toFixed(2)),total,correct,parts:group};}}catch(e){console.warn('별도 평가 조회 실패',e)}
+ reportEditState.combinedAssessment=combinedAssessment;
+ // 내신기간 기록은 월간 성적 테이블과 분리해 읽습니다. 학년별 회차 평균은 저장 당시 값입니다.
+ let mockRows=[];let mockPeriod='';
+ const stForMock=students.find(s=>s.id===sid);
+ if(stForMock){
+  const yr=month.slice(0,4),semester=Number(month.slice(5,7))<=7?'1':'2';
+  const candidates=[`${yr}-${semester}-중간`,`${yr}-${semester}-기말`];
+  const mr=await client.from('mock_exam_scores').select('period_key,round_no,score,grade_average').eq('student_id',sid).in('period_key',candidates).order('round_no');
+  if(!mr.error&&mr.data?.length){
+   const groups=Object.groupBy?Object.groupBy(mr.data,x=>x.period_key):mr.data.reduce((a,x)=>((a[x.period_key]??=[]).push(x),a),{});
+   const chosen=Object.keys(groups).sort((a,b)=>groups[b].length-groups[a].length)[0];
+   mockRows=groups[chosen].sort((a,b)=>a.round_no-b.round_no);mockPeriod=chosen;
+  }
+ }
+ reportEditState.mockRows=mockRows;reportEditState.mockPeriod=mockPeriod;
+ const obj=saved.data||{};
+ const autoRange=analysis?.range?mfCleanUnitName(analysis.range):'';
+ const autoUnderstanding=analysis?.understanding?mfCleanAnalysisText(analysis.understanding):'';
+ const autoReview=analysis?.review?mfCleanAnalysisText(analysis.review):'';
+ if(!obj.evaluation_range)obj.evaluation_range=autoRange;
+ if(!obj.understanding)obj.understanding=autoUnderstanding;
+ if(!obj.review_points)obj.review_points=autoReview;
+ reportEditState.mode=String(obj.progress||'').startsWith('[내신대비]')?'mock':'regular';
+ reportEditState.mockMaterials=obj.textbooks||'';reportEditState.mockRange=obj.evaluation_range||'';reportEditState.mockRangeNote=reMockExtractNote(reportEditState.mockRange);
+ reportEditState.analysis=analysis;
+ reportEditState.loaded=true;reportEditState.records=rs;reportEditState.monthly=monthly;reportEditState.lastSix=lastSix;reportEditState.saved=obj;
+const course=reCourseInfo();const fields=reportFields.map(([key,label])=>`<label>${key==='textbooks'?'개인 추가 교재 (반 공통 교재는 자동 반영)':label}<textarea name="re_${key}" rows="${key==='understanding'||key==='review_points'?4:2}" style="width:100%;resize:vertical;background:#101010;border:1px solid #555;border-radius:8px;color:#fff;padding:10px">${esc(obj[key]||'')}</textarea></label>`).join('');
+$('reEditor').innerHTML=`<section class="panel"><h2>자동 집계 · ${esc(month)}</h2><div class="stat-cards"><div class="stat-card"><small>출석률 (지각 포함)</small><strong>${regular.length?(attended.length/regular.length*100).toFixed(1)+'%':'—'}</strong><em>${attended.length}/${regular.length}회 · 보강 ${rs.filter(r=>r.attendance==='makeup').length}회 별도</em></div><div class="stat-card"><small>숙제 평균</small><strong>${hAvg==null?'—':hAvg.toFixed(1)+'%'}</strong><em>${graded.length}회 검사 기준 · 미검사 제외</em></div><div class="stat-card"><small>월간 시험</small><strong>${monthly.length}회</strong><em>학생 응시 기록 기준</em></div><div class="stat-card"><small>저장 상태</small><strong style="font-size:18px">${obj.id?'임시저장':'신규 작성'}</strong><em>학부모 비공개</em></div></div><div class="notice">${reEscapeNewlines(avgText)}</div></section><section class="panel"><h2>리포트 내용 편집</h2><div class="fields"><label>리포트 유형<select id="reMode" onchange="reSetMode(this.value)"><option value="regular" ${reportEditState.mode==='regular'?'selected':''}>일반 월간 리포트</option><option value="mock" ${reportEditState.mode==='mock'?'selected':''}>내신 대비 · 적중모의고사</option></select></label></div><div style="margin:14px 0;padding:14px;border:1px solid #36516a;border-radius:10px;background:#141f2d"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:#a8ddff">다른 학생 리포트 내용 불러오기</strong><button type="button" class="secondary" onclick="reCopyList()">저장된 리포트 찾기</button></div><p class="record-help">선택한 문구만 복사합니다. 현재 학생의 성적·출결·숙제 기록은 변경하지 않습니다.</p><div id="reCopyPanel"></div></div><div id="reRegularProgress" style="display:${reportEditState.mode==='mock'?'none':'block'}">${reProgressUI(obj)}</div><div id="reMockArea" style="display:${reportEditState.mode==='mock'?'block':'none'}">${reMockEditor()}</div><div id="reCommonTextbooks" class="notice" style="margin-top:12px;display:${reportEditState.mode==='mock'?'none':'block'}">반 공통 교재: ${reEscapeNewlines(course.c?.textbooks||'반 관리에서 등록해 주세요.')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px" id="reFields">${fields}</div><div class="actions"><button class="primary" onclick="reSave()">임시저장 (Supabase)</button><button class="secondary" onclick="rePreview()">A4 미리보기 · PDF / PNG 저장</button></div><p class="record-help">이 화면은 학부모에게 공개되지 않습니다. 학부모 링크 발행 기능은 보안 검증 후 별도 연결합니다.</p></section>`;
+reCourseChanged(obj.current_unit||'');reSetMode(reportEditState.mode);if(reportEditState.mode==='mock'){reportEditState.mockCourse=(reportEditState.mockRange||'').split(' | ')[0]||'';reMockCourseChange();}reMsg(analysis?'PDF 단원 분석을 불러왔어. 내용을 확인하고 수정해 줘.':'불러오기 완료. PDF 단원 분석이 없다면 매쓰플랫 PDF 등록에서 다시 가져와 줘.');
+}catch(e){reMsg('불러오기 실패: '+e.message+' · SQL 테이블 생성 여부를 확인해 주세요.',true)}}
+async function reCopyList(){
+ const area=$('reCopyPanel');if(!area)return;
+ if(!reportEditState.loaded){area.textContent='먼저 현재 학생의 리포트를 불러와 주세요.';return}
+ area.textContent='저장된 리포트를 찾는 중...';
+ try{
+  const {data,error}=await client.from('monthly_learning_reports').select('id,student_id,report_month,progress,textbooks,evaluation_range,notice,units,understanding,review_points').neq('student_id',reportEditState.studentId).order('report_month',{ascending:false}).limit(150);
+  if(error)throw error;
+  const isMock=reportEditState.mode==='mock';
+  const list=(data||[]).filter(r=>String(r.progress||'').startsWith('[내신대비]')===isMock);
+  reportEditState.copySources=list;
+  if(!list.length){area.textContent='다른 학생의 같은 유형으로 저장된 리포트가 없습니다.';return}
+  const sameClass=students.find(x=>x.id===reportEditState.studentId)?.class_id;
+  const ordered=[...list].sort((a,b)=>{const ca=students.find(x=>x.id===a.student_id)?.class_id===sameClass?1:0,cb=students.find(x=>x.id===b.student_id)?.class_id===sameClass?1:0;return cb-ca||b.report_month.localeCompare(a.report_month)});
+  area.innerHTML=`<label style="display:block;margin-top:10px">가져올 리포트<select id="reCopySource"><option value="">선택해 주세요</option>${ordered.map(r=>{const st=students.find(x=>x.id===r.student_id);return `<option value="${esc(r.id)}">${esc(st?.name||'학생 정보 없음')} · ${esc(st?.school||'')} · ${esc(r.report_month)}${st?.class_id===sameClass?' · 같은 반':''}</option>`}).join('')}</select></label><div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="reCopyNotice" checked style="width:auto">학습 안내 및 총평</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="reCopyBooks" checked style="width:auto">사용 교재</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="reCopyRange" style="width:auto">시험·평가 범위</label></div><button type="button" class="primary" onclick="reCopyApply()">선택한 내용 불러오기</button><p class="record-help">기존 입력 내용이 있는 선택 항목은 교체됩니다. 저장은 별도로 눌러야 합니다.</p>`;
+ }catch(e){area.textContent='리포트 목록 조회 실패: '+e.message}
+}
+function reCopyApply(){
+ const id=$('reCopySource')?.value;
+ const source=reportEditState.copySources?.find(x=>String(x.id)===id);
+ if(!source){reMsg('불러올 학생 리포트를 선택해 주세요.',true);return}
+ const notice=$('reCopyNotice')?.checked,books=$('reCopyBooks')?.checked,range=$('reCopyRange')?.checked;
+ if(!notice&&!books&&!range){reMsg('복사할 항목을 하나 이상 선택해 주세요.',true);return}
+ if(!confirm('선택한 항목의 현재 입력 내용을 다른 학생 리포트의 내용으로 교체할까요?\n성적·출결·숙제 기록은 변경하지 않습니다.'))return;
+ const setField=(key,value)=>{const el=document.querySelector(`[name="re_${key}"]`);if(el)el.value=value||''};
+ if(notice)setField('notice',source.notice);
+ if(books){if(reportEditState.mode==='mock'){reportEditState.mockMaterials=source.textbooks||'';const el=$('reMockMaterials');if(el)el.value=reportEditState.mockMaterials}else setField('textbooks',source.textbooks)}
+ if(range){if(reportEditState.mode==='mock'){
+   reportEditState.mockRange=source.evaluation_range||'';reportEditState.mockRangeNote=reMockExtractNote(reportEditState.mockRange);
+   reportEditState.mockCourse=reportEditState.mockRange.split(' | ')[0]||'';
+   const course=$('reMockCourse');if(course)course.value=reportEditState.mockCourse;
+   reMockCourseChange();
+  }else setField('evaluation_range',source.evaluation_range)}
+ reMsg('선택한 문구를 가져왔어. 확인하고 임시저장해 줘.');
+}
+function reMockEditor(){
+ const rows=reportEditState.mockRows||[];const vals=rows.map(x=>Number(x.score));const mean=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'—';
+ return `<div class="notice">${rows.length?`${esc(reportEditState.mockPeriod)} · ${rows.length}회 응시 · 학생 평균 ${mean}점`:'해당 학생의 적중모의고사 성적이 없습니다. 먼저 엑셀 등록 메뉴에서 저장해 주세요.'}</div><div style="margin-top:16px;padding:14px;border:1px solid #444;border-radius:10px"><label>시험 범위 교육과정<select id="reMockCourse" onchange="reMockCourseChange()"><option value="">과정 선택</option>${Object.keys(allReportCourses).map(c=>`<option value="${esc(c)}" ${reportEditState.mockCourse===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label><div id="reMockUnits" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"></div><p class="record-help">시험에 포함된 단원을 여러 개 선택할 수 있어요. 실제 학교 시험 범위에 맞게 체크해 주세요.</p></div><label style="display:block;margin-top:12px">내신 대비 사용 교재 (반 공통 교재와 별도 저장)<textarea id="reMockMaterials" rows="3" style="width:100%;resize:vertical;background:#101010;border:1px solid #555;border-radius:8px;color:#fff;padding:10px" placeholder="내신 대비 교재, 적중모의고사 1~8회, 학교별 프린트">${esc(reportEditState.mockMaterials||'')}</textarea></label><p class="record-help">그래프는 등록된 회차별 개인 점수와 학년 평균을 사용합니다. 결시 회차는 표시하지 않습니다.</p>`;
+}
+/* 내신 시험 범위: 대단원별 소단원 선택. 기존 저장 문자열과 호환 */
+const mockSubunits={
+ '중1-1':{'소인수분해':['소수와 합성수','소인수분해','최대공약수와 최소공배수'],'정수와 유리수':['정수와 유리수','정수와 유리수의 계산'],'문자와 식':['문자의 사용과 식의 계산','일차식의 계산'],'일차방정식':['방정식과 그 해','일차방정식의 풀이','일차방정식의 활용'],'좌표평면과 그래프':['순서쌍과 좌표','그래프','정비례','반비례']},
+ '중1-2':{'기본 도형':['점, 선, 면','각','위치 관계','평행선의 성질'],'작도와 합동':['간단한 도형의 작도','삼각형의 작도','삼각형의 합동'],'평면도형':['다각형','원과 부채꼴'],'입체도형':['다면체','회전체','입체도형의 겉넓이','입체도형의 부피'],'자료의 정리와 해석':['줄기와 잎 그림과 도수분포표','히스토그램과 도수분포다각형','상대도수']},
+ '중2-1':{'유리수와 순환소수':['유리수와 소수','순환소수와 분수'],'식의 계산':['지수법칙','단항식의 계산','다항식의 계산'],'일차부등식':['부등식의 성질','일차부등식의 풀이','일차부등식의 활용'],'연립일차방정식':['연립일차방정식의 풀이','연립일차방정식의 활용'],'일차함수':['일차함수와 그래프','일차함수의 그래프의 성질','일차함수와 일차방정식']},
+ '중2-2':{'삼각형의 성질':['이등변삼각형','직각삼각형의 합동','삼각형의 외심','삼각형의 내심'],'사각형의 성질':['평행사변형','여러 가지 사각형'],'도형의 닮음':['닮은 도형','삼각형의 닮음 조건','평행선과 선분의 길이의 비','삼각형의 무게중심'],'피타고라스 정리':['피타고라스 정리','피타고라스 정리의 활용'],'확률':['경우의 수','확률의 뜻과 성질','확률의 계산']},
+ '중3-1':{'제곱근과 실수':['제곱근의 뜻과 성질','무리수와 실수','근호를 포함한 식의 계산'],'다항식의 곱셈과 인수분해':['다항식의 곱셈','인수분해'],'이차방정식':['이차방정식과 그 풀이','이차방정식의 활용'],'이차함수':['이차함수와 그래프','이차함수 y=ax²+bx+c의 그래프']},
+ '중3-2':{'삼각비':['삼각비의 뜻','삼각비의 값','삼각비의 활용'],'원의 성질':['원과 직선','원주각','원주각의 활용'],'통계':['대푯값과 산포도','상관관계']}
+};
+function reMockSavedUnits(){return (reportEditState.mockRange||'').split(' | ').slice(1).join(' | ').split(/[,，]/).map(s=>s.trim()).filter(v=>v&&!v.startsWith('범위 메모: '))}
+function reMockExtractNote(value){const match=String(value||'').match(/(?:^|[,，]\s*)범위 메모:\s*([^,，]*)/);return match?match[1].trim():''}
+function reMockCourseChange(){
+ const course=$('reMockCourse')?.value||'';reportEditState.mockCourse=course;const area=$('reMockUnits');if(!area)return;
+ const units=allReportCourses[course]||[],saved=reMockSavedUnits(),groups=mockSubunits[course]||{};
+ area.style.cssText='display:block;margin-top:12px';
+ area.innerHTML=units.map((unit,i)=>{const children=groups[unit]||[unit];const selected=saved.includes(unit)?children:saved.filter(v=>children.includes(v));return `<div class="mock-scope-group"><div class="mock-scope-heading"><b>${esc(unit)}</b><button type="button" class="secondary" onclick="reMockToggleGroup(${i})">전체 선택 / 해제</button></div><div class="mock-scope-items">${children.map(s=>`<label class="mock-scope-option"><input type="checkbox" value="${esc(s)}" ${selected.includes(s)?'checked':''} onchange="reMockRangeUpdate()">${esc(s)}</label>`).join('')}</div></div>`}).join('')||'<span class="muted">과정을 먼저 선택해 주세요.</span>';
+ const note=(reportEditState.mockRangeNote||'');
+ area.insertAdjacentHTML('beforeend',`<label style="display:block;margin-top:14px">시험 범위 추가 메모 (선택)<input id="reMockRangeNote" maxlength="180" value="${esc(note)}" placeholder="예: 원과 부채꼴 - 호의 길이까지" oninput="reMockRangeUpdate()"></label><p class="record-help">대단원 전체 선택 또는 소단원 개별 선택이 가능해요. 교과서별 단원 구성이 다르면 메모로 범위를 구체화해 주세요.</p>`);
+}
+function reMockToggleGroup(i){const groups=[...document.querySelectorAll('#reMockUnits .mock-scope-group')];const boxes=[...groups[i]?.querySelectorAll('input[type="checkbox"]')||[]];const all=boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);reMockRangeUpdate()}
+function reMockRangeUpdate(){const course=$('reMockCourse')?.value||'';const selected=[...document.querySelectorAll('#reMockUnits input[type="checkbox"]:checked')].map(x=>x.value);const note=$('reMockRangeNote')?.value.trim()||'';reportEditState.mockRangeNote=note;reportEditState.mockRange=course&&(selected.length||note)?course+' | '+[...selected,...(note?['범위 메모: '+note]:[])].join(', '):'';}
+function reSetMode(mode){reportEditState.mode=mode==='mock'?'mock':'regular';if(reportEditState.mode==='mock'&&$('reMockCourse')){if(!reportEditState.mockCourse)reportEditState.mockCourse=(reportEditState.mockRange||'').split(' | ')[0]||'';$('reMockCourse').value=reportEditState.mockCourse;reMockCourseChange();}for(const [id,display] of [['reRegularProgress',mode==='mock'?'none':'block'],['reMockArea',mode==='mock'?'block':'none'],['reCommonTextbooks',mode==='mock'?'none':'block']]){const el=$(id);if(el)el.style.display=display;}const fields=$('reFields');if(fields){for(const name of ['progress','textbooks','evaluation_range','units','understanding','review_points']){const el=fields.querySelector(`[name="re_${name}"]`);if(el?.closest('label'))el.closest('label').style.display=mode==='mock'?'none':'block';}}}
+async function reSave(){if(!reportEditState.loaded){reMsg('먼저 리포트를 불러와 주세요.',true);return}const pct=String(document.querySelector('[name="re_progress_pct"]')?.value||'').trim();if(pct&&(Number(pct)<0||Number(pct)>100)){reMsg('진도율은 0~100 사이로 입력해 주세요.',true);return}const isMock=reportEditState.mode==='mock';const payload={student_id:reportEditState.studentId,report_month:reportEditState.month,progress_pct:isMock?null:(pct===''?null:Number(pct)),status:'draft',current_unit:isMock?'':($('reCurrentUnit')?.value===''?'':(reCourseInfo().units[Number($('reCurrentUnit')?.value)]||'')),unit_stage:isMock?'start':($('reUnitStage')?.value||'start')};for(const [k] of reportFields)payload[k]=reVal(k);if(isMock){payload.progress='[내신대비] '+(reportEditState.mockPeriod||'');payload.textbooks=$('reMockMaterials')?.value.trim()||'';reMockRangeUpdate();payload.evaluation_range=reportEditState.mockRange||'';payload.units='';payload.understanding='';payload.review_points='';}const courseName=$('reCourse')?.value||'';if(!isMock&&courseName&&!String(payload.progress||'').startsWith('[학습과정:'))payload.progress=`[학습과정:${courseName}] ${payload.progress||''}`.trim();try{const {data,error}=await client.from('monthly_learning_reports').upsert(payload,{onConflict:'student_id,report_month'}).select('id').single();if(error)throw error;reportEditState.saved={...payload,id:data.id};reMsg('임시저장 완료! 다른 기기에서도 로그인하면 불러올 수 있어. 학부모에게는 공개되지 않아.')}catch(e){reMsg('저장 실패: '+e.message,true)}}
+function rePreviewMock(format){
+ const st=students.find(x=>x.id===reportEditState.studentId);if(!st){reMsg('학생을 먼저 불러와 주세요.',true);return}
+ const rows=[...(reportEditState.mockRows||[])].sort((a,b)=>a.round_no-b.round_no);const vals=rows.map(r=>Number(r.score));const avg=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length):null;
+ const records=reportEditState.records||[],regular=records.filter(r=>['present','late','absent'].includes(r.attendance)),present=regular.filter(r=>['present','late'].includes(r.attendance));const graded=records.filter(r=>Object.hasOwn(homeworkValues,r.homework_grade));const hw=graded.length?graded.reduce((a,r)=>a+homeworkValues[r.homework_grade],0)/graded.length:null;
+ reMockRangeUpdate();const mockRange=reportEditState.mockRange||'',materials=$('reMockMaterials')?.value.trim()||'',notice=reVal('notice'),month=reportEditState.month;
+ const chartLeft=54,chartRight=684,chartY=198,chartTop=43;
+ // 실제 응시한 회차만 x축에 표시하고, 회차 수에 맞춰 동일 간격으로 배치합니다.
+ const chartX=i=>rows.length<=1?(chartLeft+chartRight)/2:chartLeft+(chartRight-chartLeft)*i/(rows.length-1);
+ const validScore=r=>r.score!==null&&r.score!==undefined&&r.score!==''&&Number.isFinite(Number(r.score));
+ const validAverage=r=>r.grade_average!==null&&r.grade_average!==undefined&&r.grade_average!==''&&Number.isFinite(Number(r.grade_average));
+ const chartYFor=v=>chartY-Number(v)*1.55;
+ const linePoints=key=>rows.map((r,i)=>({x:chartX(i),v:key==='score'?r.score:r.grade_average,valid:key==='score'?validScore(r):validAverage(r)}));
+ const makeSegments=key=>{let segments=[],current=[];for(const p of linePoints(key)){if(p.valid)current.push(`${p.x},${chartYFor(p.v)}`);else if(current.length){segments.push(current);current=[]}}if(current.length)segments.push(current);return segments.map(pts=>pts.length>1?`<polyline fill="none" stroke="${key==='score'?'#77c5ff':'#c2a6ed'}" stroke-width="${key==='score'?'3':'2.5'}" ${key==='grade_average'?'stroke-dasharray="7 4"':''} points="${pts.join(' ')}"/>`:'').join('')};
+ const ticks=rows.map((r,i)=>`<text x="${chartX(i)}" y="218" text-anchor="middle" fill="#b7c8db" font-size="11">${Number(r.round_no)}회</text>`).join('');
+ const dots=rows.map((r,i)=>`${validScore(r)?`<circle cx="${chartX(i)}" cy="${chartYFor(r.score)}" r="4" fill="#77c5ff"/>`:''}${validAverage(r)?`<circle cx="${chartX(i)}" cy="${chartYFor(r.grade_average)}" r="3" fill="#c2a6ed"/>`:''}`).join('');
+ const chart=`<svg viewBox="0 0 740 236" style="width:100%;height:auto" role="img" aria-label="실제 응시 회차별 개인 점수 및 학년 평균 그래프"><line x1="42" y1="43" x2="42" y2="198" stroke="#5d6a7d"/><line x1="42" y1="198" x2="696" y2="198" stroke="#5d6a7d"/>${[0,25,50,75,100].map(n=>`<g><line x1="42" y1="${198-n*1.55}" x2="696" y2="${198-n*1.55}" stroke="#34445a"/><text x="32" y="${202-n*1.55}" text-anchor="end" fill="#aab8c9" font-size="10">${n}</text></g>`).join('')}${makeSegments('score')}${makeSegments('grade_average')}${dots}${ticks}</svg>`;
+ const periodLabel=(()=>{const v=String(reportEditState.mockPeriod||'').trim(),m=v.match(/^(\d{4})-([12])-(중간|기말)$/);return m?`${m[1]}년 ${m[2]}학기 ${m[3]}고사`:v||'—';})();
+ const roundScoreMarkup=rows.length?`<div class="round-scores" style="--round-cols:${rows.length<=6?rows.length:Math.ceil(rows.length/2)}">${rows.map(r=>`<div class="round-score"><span>${Number(r.round_no)}회</span><b>${Number(r.score).toLocaleString('ko-KR',{maximumFractionDigits:1})}</b></div>`).join('')}</div>`:'<span class="no-scores">응시 기록 없음</span>';
+ const scopeParts=mockRange.split(' | ');const scopeCourse=(scopeParts.length>1?scopeParts.shift():'').trim();const scopeUnits=scopeParts.join(' | ').split(/[,，]/).map(x=>x.trim()).filter(Boolean);const scopeMarkup=mockRange?`<div class="scope-head"><span>시험 과정</span><b>${esc(scopeCourse||'선택한 과정')}</b></div><div class="scope-divider"></div><div class="scope-unit-row"><div class="scope-label">출제 범위</div><div class="scope-tags">${(scopeUnits.length?scopeUnits:[mockRange]).map(unit=>`<span class="scope-tag">${esc(unit)}</span>`).join('')}</div></div>`:'<span class="scope-empty">시험 범위를 선택해 주세요.</span>';
+ const css=`@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#252b35;color:#edf3fa;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{width:210mm;min-height:297mm;margin:0 auto;background:#0b0f15;padding:13mm 14mm;font-size:11px}.header{border-left:3px solid #77c5ff;padding-left:12px;margin-bottom:28px}.eyebrow,h2{color:#77c5ff}.eyebrow{font-size:10px}.header h1{font-size:23px;margin:7px 0;display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}.header .period-inline{font-size:12px;font-weight:600;color:#b9dfff;white-space:nowrap}.meta{color:#aebccc}.box{background:#171e2a;border:1px solid #334157;border-radius:10px;padding:14px;margin-top:9px}.section{margin-top:35px}h2{font-size:13px;margin:0 0 8px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.mock-stats{grid-template-columns:1fr 1fr 2.5fr;align-items:center}.mock-stats .stat:last-child{min-width:0}.round-scores{display:grid;grid-template-columns:repeat(var(--round-cols,4),minmax(0,1fr));column-gap:12px;row-gap:12px;align-items:stretch;width:100%}.round-score{width:100%;box-sizing:border-box}.round-score{min-width:0;text-align:center;padding:8px 2px 7px;border:1px solid #344f68;border-top:2px solid #70bdf0;border-radius:7px;background:#213044}.round-score span{display:block;color:#a9c6dd;font-size:10px}.round-score b{display:block;color:#f0f7ff;font-size:15px;margin-top:4px;letter-spacing:-.3px}.round-label{display:block;color:#b2bfd0;font-size:10px;margin-bottom:8px;text-align:center}.no-scores{color:#b2bfd0;font-size:11px}.stat{text-align:center}.stat strong{display:block;font-size:24px;color:#a8ddff}.stat:nth-child(2) strong{color:#f0f5fc}.stat span{color:#b2bfd0;font-size:10px}.legend{color:#b7c8db;font-size:10px}.legend b{color:#77c5ff}.legend i{color:#c2a6ed}.notice{white-space:normal;min-height:48px;line-height:1.65;border-left:3px solid #69bdf7}.scope-box{padding:16px 17px}.scope-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.scope-head span,.scope-label{font-size:10px;color:#aab9cd}.scope-head b{font-size:12px;color:#f0f5fc}.scope-divider{height:1px;background:#35475d;margin:13px 0}.scope-unit-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.scope-unit-row .scope-label{flex:0 0 auto;padding-top:9px}.scope-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:78%;margin-top:0}.scope-tag{display:inline-block;padding:8px 12px;border-radius:7px;background:#253f58;border:1px solid #477ca4;color:#bce5ff;font-size:11px;font-weight:700}.scope-empty{color:#aab9cd}.buttons{position:fixed;right:20px;top:15px;display:flex;gap:8px}.buttons button{padding:11px;border:0;border-radius:7px;cursor:pointer;background:#8acbfa}@media print{.buttons{display:none}body{background:#0b0f15}}`;
+ const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(st.name)}_${esc(month)}_내신대비리포트</title><style>${css}</style></head><body><div class="buttons"><button onclick="window.print()">PDF 저장 / 인쇄</button><button onclick="savePng()">PNG 이미지 저장</button></div><main class="sheet"><header class="header"><div class="eyebrow">필탑수학 | MONTHLY LEARNING REPORT</div><h1>내신 대비 학습 리포트 <span class="period-inline">(${esc(periodLabel)})</span></h1><div class="meta">${esc(month)} · ${esc(st.name)} · ${esc(st.school||'')} ${esc(st.grade||'')}</div></header><section class="section"><h2>01. 적중모의고사 성적</h2><div class="box stats mock-stats"><div class="stat"><strong>${avg==null?'—':avg.toFixed(1)+'점'}</strong><span>응시 회차 평균</span></div><div class="stat"><strong>${rows.length}/8회</strong><span>응시 횟수</span></div><div class="stat"><span class="round-label">회차별 점수</span>${roundScoreMarkup}</div></div><div class="box"><div class="legend"><b>━━</b> 개인 점수　<i>┄┄</i> 학년 평균 (학교 구분 없음)</div>${rows.length?chart:'<p>등록된 적중모의고사 성적이 없습니다.</p>'}<div class="legend">※ 학교별 시험 범위가 다를 수 있어 학년 평균은 참고용입니다.</div></div></section><section class="section"><h2>02. 시험 범위</h2><div class="box scope-box">${scopeMarkup}</div></section><section class="section"><h2>03. 숙제 이행 현황 및 출결</h2><div class="box" style="padding:0"><div class="stats" style="padding:16px 10px 14px"><div class="stat"><strong>${graded.filter(r=>r.homework_grade==='A').length}/${graded.length}</strong><span>완료 과제 (A 기준) · 검사 ${graded.length}회</span></div><div class="stat"><strong>${hw==null?'—':hw.toFixed(1)+'%'}</strong><span>숙제 이행률</span></div><div class="stat"><strong>${regular.length?Math.round(present.length/regular.length*100)+'%':'—'}</strong><span>정규수업 출석률 · 총 ${regular.length}회</span><span style="display:block;margin-top:4px;font-size:10px;color:#a8ddff">지각 ${regular.filter(r=>r.attendance==='late').length}회</span></div></div><div style="border-top:1px solid #344257;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:11px;color:#dce8f5">추가 학습 지원 <span style="font-size:10px;color:#aab8c9">· 정규수업 외 보강 참여</span></span><strong style="font-size:11px;color:#a8ddff;background:#253f58;border:1px solid #477ca4;border-radius:6px;padding:5px 10px">보강 ${records.filter(r=>r.attendance==='makeup').length}회</strong></div></div></section><section class="section"><h2>04. 내신 대비 사용 교재</h2><div class="box notice">${reEscapeNewlines(materials)||'미입력'}</div></section><section class="section"><h2>05. 학습 안내 및 총평</h2><div class="box notice">${reEscapeNewlines(notice)||'미입력'}</div></section></main><script>async function savePng(){try{if(!window.html2canvas){await new Promise((resolve,reject)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}await document.fonts.ready;const canvas=await html2canvas(document.querySelector('.sheet'),{scale:2,backgroundColor:'#0b0f15'});const a=document.createElement('a');a.download=document.title+'.png';a.href=canvas.toDataURL('image/png');a.click()}catch(e){alert('PNG 저장 실패: '+e.message)}}<\/script></body></html>`;
+ const w=window.open('','_blank');if(!w){reMsg('팝업을 허용해 주세요.',true);return}w.document.open();w.document.write(html);w.document.close();
+}
+function rePreview(){if(reportEditState.mode==='mock')return rePreviewMock();
+ if(!reportEditState.loaded){reMsg('먼저 리포트를 불러와 주세요.',true);return}
+ const st=students.find(s=>s.id===reportEditState.studentId);if(!st)return;
+ const month=reportEditState.month,rs=reportEditState.records||[];
+ const regular=rs.filter(r=>['present','late','absent'].includes(r.attendance));
+ const attended=regular.filter(r=>['present','late'].includes(r.attendance));
+ const graded=rs.filter(r=>Object.hasOwn(homeworkValues,r.homework_grade));
+ const avg=graded.length?graded.reduce((a,r)=>a+homeworkValues[r.homework_grade],0)/graded.length:null;
+ const latest=(reportEditState.monthly||[])[0];const combinedAssessment=reportEditState.combinedAssessment;
+ const raw=k=>reVal(k),format=k=>reEscapeNewlines(raw(k))||'<span class="placeholder">미입력</span>';
+ const pctRaw=document.querySelector('[name="re_progress_pct"]')?.value||'';
+ const pct=pctRaw===''?null:Math.max(0,Math.min(100,Number(pctRaw)));
+ const course=reCourseInfo(),units=course.units||[];
+ const selectedUnit=$('reCurrentUnit')?.value;
+ const unitIndex=selectedUnit===''?-1:Number(selectedUnit);
+ const progressLabels=units.length?units.slice(0,5):['단원 1','단원 2','단원 3','단원 4','단원 5'];
+ const barHtml=progressLabels.map((name,i)=>{const start=i/progressLabels.length*100,end=(i+1)/progressLabels.length*100;const fill=pct==null?0:Math.max(0,Math.min(100,(pct-start)/(end-start)*100));return `<div class="segment"><div class="segment-name">${esc(name)}</div><div class="segment-track"><div class="segment-fill" style="width:${fill}%"></div></div></div>`}).join('');
+ const understandingRows=raw('understanding').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>{const a=x.split('|').map(v=>reCleanDisplayText(v.trim()));const level=a[1]||'—';const statusClass=level.includes('보완')?'needs':level==='상'?'good':'';return `<tr><td>${esc(a[0]||'')}</td><td class="${statusClass}">${esc(level)}</td><td>${esc(a.slice(2).join(' | ')||'')}</td></tr>`}).join('');
+ const reviewItems=raw('review_points').split(/\r?\n/).map(x=>reCleanDisplayText(x.replace(/^\s*[•·\-]\s*/,'').trim())).filter(Boolean).map(x=>`<div class="review-item">• ${esc(x)}</div>`).join('');
+ const className=course.c?.name||'미배정',teacher=course.c?.teacher_name||'';
+ const textbooks=[course.c?.textbooks||'',raw('textbooks')].filter(Boolean).join('\n');
+ const hwGrade=avg==null?'—':avg>=90?'A':avg>=60?'B':avg>=40?'C':avg>=20?'D':avg>0?'E':'F';
+ const testAvg=combinedAssessment?null:latest?.test.academy_average;
+ // 전국 정답률은 시험 점수나 학원 평균으로 대체하지 않습니다.
+ const nationalRate=reportEditState.analysis?.national_rate ?? reportEditState.analysis?.nationalRate ?? null;
+ const nationalLabel=nationalRate==null?'—':`${esc(nationalRate)}%`;const combinedDetails=combinedAssessment?combinedAssessment.parts.map(p=>`${p.part_kind==='common'?'공통':'심화'} ${p.correct_questions}/${p.total_questions}`).join(' · '):'';
+ const css=`@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#242a32;color:#eef1f6;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{width:210mm;min-height:297mm;margin:0 auto;padding:13mm 14mm 14mm;background:#0b0f15;font-size:10.2px;line-height:1.45}.header{border-left:3px solid #66b7f3;padding-left:11px;margin-bottom:14px}.header-top,.header-main{display:flex;align-items:center;justify-content:space-between}.eyebrow,.section-title{color:#75bdf3;font-weight:700}.eyebrow{font-size:9px}.month{color:#a8aeb9;font-size:10px}.report-title{font-size:23px;font-weight:800;letter-spacing:-.7px;margin:5px 0 2px}.class-name{font-size:15px;font-weight:700}.student{font-size:9px;color:#9da6b6}.rule{height:1px;background:#354254;margin:10px 0}.section{margin-top:12px;break-inside:avoid}.section-title{font-size:12px;margin:0 0 7px}.box{border:1px solid #334157;border-radius:9px;background:#171e2a;overflow:hidden}.progress-box{padding:11px 13px}.progress-heading{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#c1cbd9}.progress-heading b{font-size:16px;color:#eaf1fa}.segments{display:flex;gap:3px;margin-top:7px}.segment{flex:1;min-width:0}.segment-name{text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:7px;color:#b9c5d4;margin-bottom:3px}.segment-track{height:7px;background:#253344;border-radius:7px;overflow:hidden}.segment-fill{height:100%;background:#18aa70;border-radius:7px}.two-col{display:grid;grid-template-columns:1fr 1fr}.two-col>div+div{border-left:1px solid #334157}.box-head{background:#233144;color:#b7c8db;padding:6px 11px;font-size:9px}.box-body{padding:10px 11px;min-height:42px;white-space:pre-line;overflow-wrap:anywhere}.subtext{font-size:9px;color:#9eacbd;margin-top:4px}.stats{display:grid;grid-template-columns:repeat(3,1fr)}.stat{text-align:center;padding:13px 6px 12px;min-width:0}.stat+.stat{border-left:1px solid #344257}.stat-value{font-size:21px;font-weight:700;color:#f4f7fb;overflow-wrap:anywhere}.stat-label{font-size:9px;color:#a8b3c3;margin-top:2px}.test-stats{background:#223144}.table{width:100%;border-collapse:collapse;font-size:9px}.table th{background:#233144;color:#aabdd0;font-weight:500;text-align:left;padding:8px 10px}.table td{border-top:1px solid #344257;padding:8px 10px;vertical-align:top;overflow-wrap:anywhere}.table th:nth-child(1),.table td:nth-child(1){width:25%}.table th:nth-child(2),.table td:nth-child(2){width:19%}.good{color:#3ad291;font-weight:700}.needs{color:#fa7777;font-weight:700}.review{padding:11px 14px;min-height:65px}.review-item{padding:2px 0;line-height:1.6}.notice-section{margin-top:19px}.notice-body{min-height:70px;padding:10px 12px;white-space:pre-line;overflow-wrap:anywhere}.placeholder{color:#758499}.export-actions{position:fixed;right:18px;top:16px;z-index:99;display:flex;gap:8px}.print-button{position:static;right:18px;top:16px;border:0;border-radius:8px;background:#7bc2f3;color:#07101a;font-weight:700;padding:11px 15px;cursor:pointer;box-shadow:0 3px 16px #0006}@media screen{body{padding:20px 0}}.png-button{border:0;border-radius:8px;background:#d4eaf9;color:#07101a;font-weight:700;padding:11px 15px;cursor:pointer}@media print{body{background:#0b0f15;padding:0}.sheet{margin:0;min-height:297mm}.export-actions{display:none}}`;
+ const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(st.name)}_${esc(month)}_월간학습리포트</title><style>${css}</style></head><body><div class="export-actions"><button class="print-button" onclick="window.print()">PDF로 인쇄 / 저장</button><button class="png-button" onclick="saveReportPng()">PNG 이미지 저장</button></div><div class="sheet"><div class="header"><div class="header-top"><span class="eyebrow">필탑수학 | MONTHLY LEARNING REPORT</span><span class="month">${esc(month.replace('-', '년 '))}월</span></div><div class="header-main"><div class="report-title">월간 학습 리포트</div><div class="class-name">${esc(className)}</div></div><div class="student">학생명 ${esc(st.name)} | ${esc(st.school||'학교 미입력')} ${esc(st.grade||'')} | 담당 교사 ${esc(teacher)}</div></div><div class="rule"></div><section class="section"><h2 class="section-title">01. 이달의 학습 현황</h2><div class="box progress-box"><div class="progress-heading"><span>전체 진도율</span><b>${pct==null?'—':pct+'%'}</b></div><div class="segments">${barHtml}</div></div><div class="box two-col" style="margin-top:7px"><div><div class="box-head">진도</div><div class="box-body">${format('progress')}<div class="subtext">평가 범위: ${format('evaluation_range')}</div></div></div><div><div class="box-head">사용 교재</div><div class="box-body">${textbooks?reEscapeNewlines(textbooks):'<span class="placeholder">미입력</span>'}</div></div></div></section><section class="section"><h2 class="section-title">02. 숙제 이행 현황 및 출결</h2><div class="box"><div class="stats"><div class="stat"><div class="stat-value">${graded.filter(r=>r.homework_grade==='A').length}/${graded.length}</div><div class="stat-label">완료 과제 (A 기준)</div></div><div class="stat"><div class="stat-value">${hwGrade}</div><div class="stat-label">과제 평가 (검사 ${graded.length}회)</div></div><div class="stat"><div class="stat-value">${regular.length?Math.round(attended.length/regular.length*100)+'%':'—'}</div><div class="stat-label">정규수업 출석률 (지각 포함)</div><div style="margin-top:4px;font-size:10px;color:#a8ddff">지각 ${regular.filter(r=>r.attendance==='late').length}회</div></div></div><div style="border-top:1px solid #344257;padding:8px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="font-size:9px;color:#b7c8db">추가 학습 지원 · 정규수업 외 보강 참여</span><strong style="font-size:10px;color:#a8ddff;background:#253f58;border:1px solid #477ca4;border-radius:5px;padding:4px 8px">보강 ${rs.filter(r=>r.attendance==='makeup').length}회</strong></div></div></section><section class="section"><h2 class="section-title">03. TEST 결과</h2><div class="box stats test-stats"><div class="stat"><div class="stat-value">${combinedAssessment?esc(combinedAssessment.score)+'점':latest?esc(latest.score)+'점':'—'}</div><div class="stat-label">개인 점수${combinedDetails?` (${esc(combinedDetails)})`:``}</div></div><div class="stat"><div class="stat-value">${testAvg==null?'—':esc(Number(testAvg).toFixed(1).replace(/\.0$/,''))+'점'}</div><div class="stat-label">전체 평균</div></div><div class="stat"><div class="stat-value">${nationalLabel}</div><div class="stat-label">전국 정답률</div></div></div></section><section class="section"><h2 class="section-title">04. 단원별 학습 이해도</h2><div class="box"><table class="table"><thead><tr><th>학습 단원</th><th>이해도</th><th>학습 상태</th></tr></thead><tbody>${understandingRows||'<tr><td colspan="3">분석 내용이 없습니다.</td></tr>'}</tbody></table></div></section><section class="section"><h2 class="section-title">05. TEST 단원별 분석 및 복습 포인트</h2><div class="box review">${reviewItems||'<span class="placeholder">미입력</span>'}</div></section><section class="section notice-section"><div class="box"><div class="box-head">학습 안내 및 공지사항</div><div class="notice-body">${format('notice')}</div></div></section></div><script>
+ async function saveReportPng(){
+  const btn=document.querySelector('.png-button');btn.disabled=true;btn.textContent='이미지 생성 중...';
+  try{
+   if(!window.html2canvas){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';sc.onload=resolve;sc.onerror=()=>reject(new Error('이미지 변환 라이브러리 로드 실패'));document.head.appendChild(sc)})}
+   await document.fonts.ready;
+   const canvas=await window.html2canvas(document.querySelector('.sheet'),{scale:2,backgroundColor:'#0b0f15',useCORS:true,scrollX:0,scrollY:0});
+   const a=document.createElement('a');a.download=document.title+'.png';a.href=canvas.toDataURL('image/png');a.click();
+  }catch(e){alert('PNG 저장 실패: '+e.message)}finally{btn.disabled=false;btn.textContent='PNG 이미지 저장'}
+ }
+ <\/script></body></html>`;
+ const w=window.open('','_blank');if(!w){reMsg('팝업이 차단됐어. 팝업을 허용해 줘.',true);return}w.document.open();w.document.write(html);w.document.close();
+}
+
+/* 일일 리포트 1단계: 반 공통 입력 + 학생별 특이사항 + 기존 기록 연동 + PNG */
+const dailyReportState={classId:'',date:localDate(),lessonId:null,feedback:{},records:{},history:{},tests:{},loaded:false};
+function dailyReportPage(){return `<h1>일일 리포트</h1><p class="muted">반 공통 내용은 한 번만 작성하고, 특이사항이 있는 학생만 개별 피드백을 작성해 주세요.</p><section class="panel"><div class="record-toolbar"><label>수업 날짜<input id="drDate" type="date" value="${esc(dailyReportState.date)}"></label><label>반 선택<select id="drClass"><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${c.id===dailyReportState.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><button class="primary" onclick="drLoad()">수업 불러오기</button></div></section><div id="drBody"><p class="notice">날짜와 반을 선택한 후 수업 불러오기를 눌러 주세요. 분기·반 배정을 먼저 등록해야 학생 명단이 표시됩니다. 기존 출결·숙제 기록은 읽기만 합니다.</p></div>`}
+function drMsg(t,bad=false){const e=$('drMsg');if(e){e.className=bad?'error':'success';e.textContent=t}}
+async function drLoad(){
+ const cid=$('drClass')?.value,date=$('drDate')?.value;if(!cid||!date){alert('반과 날짜를 선택해 주세요.');return}
+ dailyReportState.classId=cid;dailyReportState.date=date;dailyReportState.loaded=false;$('drBody').innerHTML='<section class="panel">불러오는 중...</section>';
+ try{
+ const members=membersForClass(cid,date),ids=members.map(x=>x.id);
+ const [a,b,h,t]=await Promise.all([
+ client.from('daily_class_lessons').select('*').eq('class_id',cid).eq('lesson_date',date).maybeSingle(),
+ client.from('daily_records').select('student_id,attendance,homework_grade,homework_missing_note').eq('class_id',cid).eq('record_date',date),
+ ids.length?client.from('daily_records').select('student_id,record_date,homework_grade').in('student_id',ids).lte('record_date',date).order('record_date',{ascending:false}).limit(1000):Promise.resolve({data:[]}),
+ ids.length?client.from('daily_white_tests').select('student_id,test_date,result').in('student_id',ids).lte('test_date',date).order('test_date',{ascending:false}).limit(1000):Promise.resolve({data:[]})]);
+ for(const r of [a,b,h,t])if(r.error)throw r.error;
+ const lesson=a.data;let f=[];if(lesson){const r=await client.from('daily_student_feedback').select('student_id,feedback').eq('lesson_id',lesson.id);if(r.error)throw r.error;f=r.data||[]}
+ dailyReportState.lessonId=lesson?.id||null;dailyReportState.feedback=Object.fromEntries(f.map(x=>[x.student_id,x.feedback]));dailyReportState.records=Object.fromEntries((b.data||[]).map(x=>[x.student_id,x]));
+ dailyReportState.history={};for(const r of h.data||[])(dailyReportState.history[r.student_id]??=[]).push(r);
+ dailyReportState.tests={};for(const r of t.data||[])(dailyReportState.tests[r.student_id]??=[]).push(r);
+ dailyReportState.loaded=true;dailyReportState.memberIds=ids;
+ $('drBody').innerHTML=`<section class="panel"><h2>반 공통 수업 내용</h2><p class="record-help">진도와 숙제는 반 전체에 공통으로 적용됩니다. 기존 출결·숙제 기록은 변경하지 않습니다.</p><div class="fields"><label>수업 진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label><label>추가 수업 내용 (선택)<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백 (선택)<textarea id="drCommon" rows="2">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 피드백 · 백지TEST</h2><p class="record-help">백지TEST는 실시한 날에만 PASS/FAIL을 선택하세요. 미실시는 기존 결과를 새로 추가하지 않습니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id],test=(dailyReportState.tests[x.id]||[]).find(z=>z.test_date===date);return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미검사')}</div></div><label>백지TEST<select data-dr-test="${esc(x.id)}"><option value="">미실시</option><option value="PASS" ${test?.result==='PASS'?'selected':''}>PASS</option><option value="FAIL" ${test?.result==='FAIL'?'selected':''}>FAIL</option></select></label><label>개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" onclick="drPreview('${esc(x.id)}')">미리보기</button><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p></section>`;
+ }catch(e){$('drBody').innerHTML=`<section class="panel"><p class="error">조회 실패: ${esc(e.message)}. 백지TEST SQL 적용 및 접근 권한을 확인해 주세요.</p></section>`}
+}
+async function drSave(){
+ if(!dailyReportState.loaded)return false;
+ const cid=dailyReportState.classId,date=dailyReportState.date;
+ const payload={class_id:cid,lesson_date:date,lesson_content:$('drContent').value,progress_text:$('drProgress').value,next_homework:$('drHomework').value,common_feedback:$('drCommon').value,updated_at:new Date().toISOString()};
+ try{
+ drMsg('저장 중...');const r=await client.from('daily_class_lessons').upsert(payload,{onConflict:'class_id,lesson_date'}).select('id').single();if(r.error)throw r.error;dailyReportState.lessonId=r.data.id;
+ const edits=[...document.querySelectorAll('[data-dr-student]')],rows=edits.map(el=>({lesson_id:r.data.id,student_id:el.dataset.drStudent,feedback:el.value,updated_at:new Date().toISOString()}));
+ if(rows.length){const x=await client.from('daily_student_feedback').upsert(rows,{onConflict:'lesson_id,student_id'});if(x.error)throw x.error}
+ dailyReportState.feedback=Object.fromEntries(edits.map(el=>[el.dataset.drStudent,el.value]));
+ const selections=[...document.querySelectorAll('[data-dr-test]')];const tests=selections.filter(el=>el.value).map(el=>({student_id:el.dataset.drTest,class_id:cid,test_date:date,result:el.value}));
+ if(tests.length){const z=await client.from('daily_white_tests').upsert(tests,{onConflict:'student_id,test_date'});if(z.error)throw z.error}
+ const remove=selections.filter(el=>!el.value&&(dailyReportState.tests[el.dataset.drTest]||[]).some(t=>t.test_date===date));
+ if(remove.length){const z=await client.from('daily_white_tests').delete().eq('test_date',date).in('student_id',remove.map(el=>el.dataset.drTest));if(z.error)throw z.error}
+ for(const el of selections){const arr=(dailyReportState.tests[el.dataset.drTest]||[]).filter(t=>t.test_date!==date);if(el.value)arr.push({student_id:el.dataset.drTest,test_date:date,result:el.value});arr.sort((a,b)=>b.test_date.localeCompare(a.test_date));dailyReportState.tests[el.dataset.drTest]=arr}
+ drMsg('저장 완료! 백지TEST 기록도 저장했습니다. 출결·숙제 원본은 변경하지 않았습니다.');return true;
+ }catch(e){drMsg('저장 실패: '+e.message,true);return false}
+}
+function drWrap(ctx,str,x,y,maxWidth,lineHeight){for(const paragraph of String(str||'—').split('\n')){let line='';for(const ch of paragraph){if(ctx.measureText(line+ch).width>maxWidth&&line){ctx.fillText(line,x,y);y+=lineHeight;line=''}line+=ch}ctx.fillText(line||' ',x,y);y+=lineHeight}return y}
+function drCanvas(student){
+ const W=900,rec=dailyReportState.records[student.id]||{},history=(dailyReportState.history[student.id]||[]).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade)).slice(0,5).reverse(),tests=(dailyReportState.tests[student.id]||[]).slice(0,5).reverse();
+ const grade=rec.homework_grade,rate=Object.prototype.hasOwnProperty.call(homeworkValues,grade)?homeworkValues[grade]:null;
+ const inspected=Object.values(dailyReportState.records).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade));const avg=inspected.length?Math.round(inspected.reduce((v,r)=>v+homeworkValues[r.homework_grade],0)/inspected.length):null;
+ const c=document.createElement('canvas');c.width=W;c.height=6000;const g=c.getContext('2d');
+ g.fillStyle='#0d131d';g.fillRect(0,0,W,c.height);
+ const round=(x,y,w,h,fill,r=18)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
+ const label=(str,x,y,size=22,color='#e4edf7',bold=false)=>{g.fillStyle=color;g.font=`${bold?'bold ':''}${size}px Arial, Malgun Gothic, sans-serif`;g.fillText(String(str),x,y)};
+ const wrap=(str,x,y,max=735,size=23,lh=37)=>{g.font=`${size}px Arial, Malgun Gothic, sans-serif`;return drWrap(g,str,x,y,max,lh)};
+ let y=82;label('✦ PILTOP MATH  ·  DAILY REPORT',55,y,22,'#83c9ff',true);y+=68;label('오늘의 학습 리포트',55,y,43,'#fff',true);y+=45;label(`${dailyReportState.date}  ·  ${classes.find(x=>x.id===dailyReportState.classId)?.name||'미배정'}`,55,y,22,'#a8b9cc');y+=52;
+ g.fillStyle='#34465b';g.fillRect(55,y,790,2);y+=57;
+ label(student.name,55,y,36,'#fff',true);
+ const status=attendanceNames[rec.attendance]||'미입력',colors={present:'#83d8b3',late:'#f2d18c',absent:'#f2a6a6',makeup:'#83c9ff'},col=colors[rec.attendance]||'#a8b9cc';
+ g.font='bold 36px Arial, Malgun Gothic, sans-serif';const nameWidth=g.measureText(student.name).width;round(78+nameWidth,y-34,112,46,'#203346',23);label(status,96+nameWidth,y-4,22,col,true);y+=40;
+ round(48,y,392,165,'#1a2738');round(460,y,392,165,'#1a2738');label('오늘 숙제 이행률',73,y+39,20,'#a8bdd3');label(rate===null?'미검사':rate+'%',73,y+104,43,'#fff',true);label(grade?grade+'등급':'검사 기록 없음',73,y+140,21,'#83c9ff');label('오늘 반 평균',485,y+39,20,'#a8bdd3');label(avg===null?'—':avg+'%',485,y+104,43,'#fff',true);label('숙제 검사 학생 '+inspected.length+'명 기준',485,y+140,19,'#a8bdd3');y+=191;
+ label('등급 기준 · A 100% / B 70% / C 50% / D 30% / E 10% / F 0%',55,y,17,'#92a3b8');y+=44;
+ const heading=(text)=>{label(text,65,y+36,24,'#fff',true);y+=68};
+ round(48,y,804,260,'#182333');heading('01. 숙제 이행률 추이');
+ if(history.length){const left=110,right=800,top=y+12,bottom=y+137;g.strokeStyle='#43556b';g.lineWidth=1;for(const v of [0,50,100]){const yy=bottom-v/100*(bottom-top);g.beginPath();g.moveTo(left,yy);g.lineTo(right,yy);g.stroke();label(v+'%',65,yy+6,16,'#93a5ba')}
+ const coords=history.map((r,i)=>({x:history.length===1?(left+right)/2:left+i*(right-left)/(history.length-1),v:homeworkValues[r.homework_grade],d:r.record_date.slice(5)}));g.strokeStyle='#83c9ff';g.lineWidth=4;g.beginPath();coords.forEach((p,i)=>{const yy=bottom-p.v/100*(bottom-top);if(i)g.lineTo(p.x,yy);else g.moveTo(p.x,yy)});g.stroke();coords.forEach(p=>{const yy=bottom-p.v/100*(bottom-top);g.fillStyle='#83c9ff';g.beginPath();g.arc(p.x,yy,6,0,Math.PI*2);g.fill();g.textAlign='center';label(p.d,p.x,bottom+33,17,'#a8bdd3');g.textAlign='left'})}
+ else label('아직 숙제 검사 기록이 없습니다.',80,y+90,21,'#a8bdd3');y+=205;
+ round(48,y,804,198,'#182333');heading('02. 백지TEST 기록');
+ if(tests.length){const cellW=145,gap=12,start=70;tests.forEach((t,i)=>{const x=start+i*(cellW+gap);round(x,y+3,cellW,87,'#223044',12);g.textAlign='center';label(t.test_date.slice(5),x+cellW/2,y+29,17,'#b6c5d8');label(t.result,x+cellW/2,y+64,22,t.result==='PASS'?'#83d8b3':'#f2a6a6',true);g.textAlign='left'});label(`최근 ${tests.length}회 중 ${tests.filter(t=>t.result==='PASS').length}회 PASS`,73,y+121,19,'#a8bdd3')}
+ else label('아직 백지TEST 기록이 없습니다.',75,y+70,21,'#a8bdd3');y+=158;
+ // Variable-height cards are measured before painting to avoid clipping.
+ function textCard(title,items){const start=y;let total=79;for(const [sub,val] of items){g.font='22px Arial, Malgun Gothic, sans-serif';let count=0;for(const p of String(val||'—').split('\n')){let line='';for(const ch of p){if(g.measureText(line+ch).width>730&&line){count++;line=''}line+=ch}count++}total+=44+count*35+15}round(48,start,804,total+15,'#182333');label(title,65,start+37,24,'#fff',true);let cursor=start+92;for(const [sub,val] of items){label(sub,73,cursor,20,'#83c9ff',true);cursor+=42;g.fillStyle='#e4edf7';cursor=wrap(val||'—',73,cursor,730,22,35)+15}y=start+total+39}
+ const lessonItems=[['수업 진도',$('drProgress').value],['다음 시간 숙제',$('drHomework').value]];if($('drContent').value.trim())lessonItems.push(['추가 수업 내용',$('drContent').value]);textCard('03. 오늘의 수업',lessonItems);
+ const feedback=[$('drCommon').value,dailyReportState.feedback[student.id]||''].filter(x=>x.trim()).join('\n');textCard('04. 개별 학습 피드백',[['선생님 피드백',feedback||'별도 피드백 없음']]);
+ label('PILTOP MATH  ·  제대로 배우는 깊은 수학',W/2,y+10,18,'#8295ab');
+ const finalH=Math.max(900,Math.ceil(y+65));const output=document.createElement('canvas');output.width=W;output.height=finalH;const og=output.getContext('2d');og.fillStyle='#0d131d';og.fillRect(0,0,W,finalH);og.drawImage(c,0,0);return output;
+}
+function drPreview(studentId){if(!dailyReportState.loaded)return;const student=students.find(x=>x.id===studentId);if(!student)return;for(const el of document.querySelectorAll('[data-dr-student]'))dailyReportState.feedback[el.dataset.drStudent]=el.value;try{const src=drCanvas(student).toDataURL('image/png');const win=window.open('','_blank');if(!win){drMsg('미리보기 팝업이 차단되었습니다. 팝업을 허용해 주세요.',true);return}win.document.write('<!doctype html><meta charset="utf-8"><title>일일 리포트 미리보기</title><body style="margin:0;background:#101010;text-align:center"><img alt="리포트 미리보기" style="max-width:100%;height:auto" src="'+src+'"></body>');win.document.close()}catch(e){drMsg('미리보기 실패: '+e.message,true)}}
+function drTriggerDownload(student){const c=drCanvas(student);const a=document.createElement('a');a.download=`일일리포트_${student.name}_${dailyReportState.date}.png`;a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}
+async function drDownloadOne(studentId){if(!dailyReportState.loaded)return;const student=students.find(x=>x.id===studentId&&x.class_id===dailyReportState.classId);if(!student){drMsg('선택한 학생을 찾을 수 없습니다.',true);return}if(!(await drSave()))return;try{drTriggerDownload(student);drMsg(`${student.name} 학생의 PNG 다운로드를 요청했습니다.`)}catch(e){drMsg('이미지 생성 실패: '+e.message,true)}}
+async function drDownloadAll(){
+ if(!dailyReportState.loaded)return;
+ const members=students.filter(x=>x.class_id===dailyReportState.classId);
+ if(!members.length){drMsg('학생이 없습니다.',true);return}
+ if(!window.JSZip){drMsg('ZIP 생성 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 후 새로고침해 주세요.',true);return}
+ if(!(await drSave()))return;
+ const button=document.querySelector('button[onclick="drDownloadAll()"]');
+ if(button)button.disabled=true;
+ try{
+  const zip=new JSZip();
+  for(let i=0;i<members.length;i++){
+   const st=members[i];
+   drMsg(`PNG 이미지 생성 중... ${i+1}/${members.length}명`);
+   const canvas=drCanvas(st);
+   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG 변환에 실패했습니다.')),'image/png'));
+   const safeName=st.name.replace(/[\\/:*?"<>|]/g,'_');
+   zip.file(`일일리포트_${safeName}_${dailyReportState.date}_${i+1}.png`,blob);
+  }
+  drMsg('ZIP 압축 중...');
+  const output=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3}});
+  const url=URL.createObjectURL(output);
+  const a=document.createElement('a');
+  const className=(classes.find(x=>x.id===dailyReportState.classId)?.name||'반전체').replace(/[\\/:*?"<>|]/g,'_');
+  a.download=`일일리포트_${className}_${dailyReportState.date}.zip`;
+  a.href=url;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  drMsg(`${members.length}명의 일일 리포트를 ZIP 파일 하나로 다운로드했습니다.`);
+ }catch(e){drMsg('일괄 다운로드 실패: '+e.message,true)}
+ finally{if(button)button.disabled=false}
+}
+
+</script>
+
+<script>
+// 학부모 일일 리포트 공개: 서버에서 현재 저장된 수업·학생 기록을 기준으로 스냅샷 생성
+async function drPublishAll(){
+ if(!dailyReportState.loaded)return;
+ if(!(await drSave()))return;
+ if(!confirm('선택한 수업의 학생별 일일 리포트를 학부모 개인 링크에 공개할까요?'))return;
+ try{const {data,error}=await client.rpc('piltop_publish_daily_lesson',{p_class_id:dailyReportState.classId,p_lesson_date:dailyReportState.date});if(error)throw error;drMsg(`학부모 공개 완료: ${data}명. 기존 개인 링크에서 확인할 수 있어요.`)}catch(e){drMsg('공개 실패: '+e.message,true)}
+}
+async function drUnpublishAll(){
+ if(!dailyReportState.loaded)return;
+ if(!confirm('선택한 날짜의 일일 리포트를 학부모에게 숨길까요?'))return;
+ try{const {data,error}=await client.rpc('piltop_unpublish_daily_lesson',{p_class_id:dailyReportState.classId,p_lesson_date:dailyReportState.date});if(error)throw error;drMsg(`공개 취소 완료: ${data}건.`)}catch(e){drMsg('공개 취소 실패: '+e.message,true)}
+}
+</script>
+<script>
+/* ACA2000 attendance import: read-only preview, explicitly confirmed write; no homework updates. */
+const acaState={rows:[],ready:false,busy:false,filename:'',issues:[]};
+const acaOriginalRenderRecordView=renderRecordView;
+renderRecordView=function(){if(recordState.mode!=='aca')return acaOriginalRenderRecordView();const el=$('recordView');if(!el)return;el.innerHTML=`<section class="panel"><h2>ACA2000 출결 엑셀 등록</h2><p class="record-help">ACA2000 출결현황 엑셀(.xlsx/.xls)을 선택하면 학생·반·날짜를 확인한 뒤 출결만 등록합니다. 기존 숙제 등급은 변경하지 않습니다. 빈칸은 무시하고 보강은 출석률에서 제외합니다.</p><label>출결 엑셀 파일<input type="file" accept=".xlsx,.xls" onchange="acaReadFile(this.files[0])"></label><p id="acaStatus" class="muted" role="status">파일을 선택해 주세요.</p></section><section class="panel"><h2>등록 전 미리보기</h2><div id="acaPreview"><p class="muted">엑셀 파일을 먼저 선택해 주세요.</p></div><div class="actions"><button class="primary" id="acaSave" onclick="acaSave()" disabled>확인한 출결 저장</button></div><p id="acaResult" role="status"></p></section>`};
+function acaMsg(msg,err=false){const el=$('acaStatus');if(el){el.className=err?'error':'muted';el.textContent=msg}}
+function acaNorm(v){return String(v??'').replace(/\s/g,'').trim()}
+function acaClassKey(v){return acaNorm(v).replace(/\([^)]*\)/g,'')}
+function acaSchoolGrade(v){const m=String(v??'').trim().match(/^(.+?)\s*\(\s*([1-3])\s*\)$/);return m?{school:m[1].trim(),grade:'중'+m[2]}:null}
+function acaSelectStudent(i){const r=acaState.rows[i];if(!r)return;return `<select aria-label="${esc(r.name)} 학생 연결" onchange="acaSetStudent(${i},this.value)"><option value="">${r.candidates.length?'학생 선택 / 제외':'일치 학생 없음 (제외)'}</option>${r.candidates.map(x=>`<option value="${esc(x.id)}" ${r.studentId===x.id?'selected':''}>${esc(x.name)} · ${esc(x.school)} · ${esc(x.grade)}</option>`).join('')}</select>`}
+function acaSetStudent(i,id){acaState.rows[i].studentId=id;acaRenderPreview()}
+function acaToggle(i,checked){acaState.rows[i].enabled=checked;acaRenderPreview()}
+async function acaReadFile(file){if(!file)return;acaState.ready=false;acaState.rows=[];acaState.issues=[];acaMsg('엑셀 분석 중...');$('acaSave').disabled=true;try{
+ await mockLoadXlsx();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});const found=[];for(const sheetName of wb.SheetNames){const grid=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:null,raw:false});const headerIndex=grid.findIndex(row=>acaNorm(row?.[1])==='이름'&&acaNorm(row?.[4])==='학교(학년)'&&acaNorm(row?.[5])==='반명');if(headerIndex<1)continue;
+ const header=grid[headerIndex],months=grid[headerIndex-1]||[];const downloaded=(grid.slice(0,headerIndex).flat().map(x=>String(x||'')).join(' ').match(/(?:19|20)\d{2}-\d{2}-\d{2}/)||[])[0];if(!downloaded)throw Error('파일에서 다운로드 날짜를 찾지 못했습니다. 연도를 추정하지 않도록 등록을 중단했어요.');const baseYear=Number(downloaded.slice(0,4)),baseMonth=Number(downloaded.slice(5,7));const dateColumns=[];
+ for(let c=7;c<header.length;c++){const dm=String(header[c]??'').match(/^\s*(\d{1,2})\s/),mm=String(months[c]??'').match(/(\d{1,2})\s*월/);if(!dm||!mm)continue;const month=Number(mm[1]),day=Number(dm[1]);if(month<1||month>12)continue;let year=baseYear;if(month-baseMonth>6)year--;else if(baseMonth-month>6)year++;const dt=new Date(Date.UTC(year,month-1,day));if(dt.getUTCMonth()!==month-1||dt.getUTCDate()!==day)continue;dateColumns.push({c,date:`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`})}
+ if(!dateColumns.length)throw Error('날짜 열을 인식하지 못했어요.');for(let ri=headerIndex+1;ri<grid.length;ri++){const line=grid[ri]||[],name=String(line[1]||'').trim();if(!name)continue;const sg=acaSchoolGrade(line[4]),rawClass=String(line[5]||'').trim(),classMatches=classes.filter(x=>acaClassKey(x.name)===acaClassKey(rawClass));const classId=classMatches.length===1?classMatches[0].id:'';const candidates=students.filter(x=>acaNorm(x.name)===acaNorm(name)&&sg&&acaNorm(x.school)===acaNorm(sg.school)&&acaNorm(x.grade)===acaNorm(sg.grade));const studentId=candidates.length===1?candidates[0].id:'';const records=[];for(const col of dateColumns){const raw=acaNorm(line[col.c]);if(!raw)continue;const map={출:'present',지:'late',결:'absent',보:'makeup'};if(!map[raw]){acaState.issues.push(`${name} ${col.date}: 알 수 없는 출결값 ${raw}`);continue}records.push({date:col.date,attendance:map[raw]})}if(records.length)found.push({name,school:sg?.school||'',grade:sg?.grade||'',rawClass,classId,studentId,candidates,records,enabled:true})}}
+ if(!found.length)throw Error('출결 기록을 찾지 못했어요. ACA2000 출결현황 파일인지 확인해 주세요.');acaState.rows=found;acaState.filename=file.name;acaState.ready=true;acaRenderPreview();acaMsg(`${file.name} · 학생 ${found.length}명 · 출결 ${found.reduce((a,r)=>a+r.records.length,0)}건 인식. 저장 전 연결 정보를 확인해 주세요.`)}catch(e){acaMsg('엑셀 분석 실패: '+e.message,true);$('acaPreview').innerHTML='';acaState.ready=false}}
+function acaRenderPreview(){const box=$('acaPreview');if(!box)return;const rows=acaState.rows;const valid=rows.filter(r=>r.enabled&&r.studentId&&r.classId&&students.some(s=>s.id===r.studentId));const count=valid.reduce((n,r)=>n+r.records.length,0);const selectedIds=valid.map(r=>r.studentId);const duplicates=selectedIds.filter((id,i)=>selectedIds.indexOf(id)!==i);box.innerHTML=`<p class="record-help">등록 예정: <b>${valid.length}명 / ${count}건</b>. 학생·반이 확인되지 않은 행은 저장되지 않습니다. 과거에 반을 이동한 학생은 반을 확인해 주세요.</p><div class="tablewrap"><table><thead><tr><th>포함</th><th>ACA 학생</th><th>학생 연결</th><th>ACA 반</th><th>사이트 반</th><th>기록</th><th>상태</th></tr></thead><tbody>${rows.map((r,i)=>{const st=students.find(x=>x.id===r.studentId),validClass=classes.find(c=>c.id===r.classId);return `<tr><td data-label="포함"><input type="checkbox" ${r.enabled?'checked':''} onchange="acaToggle(${i},this.checked)" aria-label="${esc(r.name)} 포함"></td><td data-label="ACA 학생">${esc(r.name)}<div class="muted">${esc(r.school)} ${esc(r.grade)}</div></td><td data-label="학생 연결">${acaSelectStudent(i)}</td><td data-label="ACA 반">${esc(r.rawClass)}</td><td data-label="사이트 반"><select aria-label="${esc(r.name)} 반 연결" onchange="acaSetClass(${i},this.value)"><option value="">반 선택 / 제외</option>${classes.map(c=>`<option value="${esc(c.id)}" ${r.classId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td><td data-label="기록">${r.records.length}건</td><td data-label="상태">${!r.enabled?'제외':!st?'학생 확인 필요':!validClass?'반 확인 필요':st.class_id!==r.classId?'현재 반과 다름 · 확인 필요':'등록 가능'}</td></tr>`}).join('')}</tbody></table></div>${acaState.issues.length?`<p class="error">인식하지 못한 값 ${acaState.issues.length}건: ${esc(acaState.issues.slice(0,5).join(' / '))}</p>`:''}<p class="record-help">같은 학생·날짜에 다른 반의 출결이 이미 있으면 충돌로 처리하여 건너뜁니다. 이미 입력된 숙제는 그대로 유지합니다.</p>`;const btn=$('acaSave');if(btn)btn.disabled=!count||duplicates.length>0||acaState.busy;const msg=$('acaResult');if(msg&&duplicates.length)msg.textContent='같은 학생이 두 행에 중복 연결되어 있어 저장할 수 없어요.'}
+function acaSetClass(i,id){acaState.rows[i].classId=id;acaRenderPreview()}
+async function acaSave(){if(!acaState.ready||acaState.busy)return;const chosen=acaState.rows.filter(r=>r.enabled&&r.studentId&&r.classId);if(!chosen.length)return;const duplicateIds=chosen.map(r=>r.studentId);if(new Set(duplicateIds).size!==duplicateIds.length){alert('동일 학생 중복 연결을 확인해 주세요.');return}const all=chosen.flatMap(r=>r.records.map(v=>({student_id:r.studentId,class_id:r.classId,record_date:v.date,attendance:v.attendance})));if(!confirm(`${chosen.length}명, ${all.length}건의 출결을 저장할까요? 기존 숙제 등급은 유지됩니다.`))return;acaState.busy=true;$('acaSave').disabled=true;const result=$('acaResult');result.className='muted';result.textContent='기존 기록을 조회하고 있어요...';try{
+ const ids=[...new Set(all.map(x=>x.student_id))];const dates=all.map(x=>x.record_date).sort();let existing=[];for(let i=0;i<ids.length;i+=30){const {data,error}=await client.from('daily_records').select('id,student_id,class_id,record_date,attendance,homework_grade').in('student_id',ids.slice(i,i+30)).gte('record_date',dates[0]).lte('record_date',dates[dates.length-1]).limit(10000);if(error)throw error;existing.push(...(data||[]))}
+ const byKey=new Map();for(const e of existing){const k=e.student_id+'|'+e.record_date;if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(e)}const inserts=[],updates=[],conflicts=[];for(const r of all){const sameDate=byKey.get(r.student_id+'|'+r.record_date)||[];if(sameDate.some(x=>x.class_id!==r.class_id)){conflicts.push(`${r.record_date} · ${students.find(x=>x.id===r.student_id)?.name||'학생'} (다른 반 기록)`);continue}const old=sameDate.find(x=>x.class_id===r.class_id);if(old){if(old.attendance!==r.attendance)updates.push({id:old.id,attendance:r.attendance})}else inserts.push({...r,homework_grade:null})}
+ if(conflicts.length&&!confirm(`다른 반 출결 ${conflicts.length}건은 건너뛰게 됩니다. 나머지 ${inserts.length+updates.length}건을 저장할까요?`)){result.textContent='저장을 취소했어요.';return}
+ let saved=0;for(let i=0;i<updates.length;i++){const r=updates[i];const {error}=await client.from('daily_records').update({attendance:r.attendance}).eq('id',r.id);if(error)throw error;saved++}for(let i=0;i<inserts.length;i+=100){const batch=inserts.slice(i,i+100);const {error}=await client.from('daily_records').insert(batch);if(error)throw error;saved+=batch.length}result.className='success';result.textContent=`저장 완료: ${saved}건 변경·추가 / 동일 기록 ${all.length-saved-conflicts.length}건 유지 / 다른 반 충돌 ${conflicts.length}건 제외. 숙제 기록은 변경하지 않았습니다.${conflicts.length?' 충돌 예시: '+conflicts.slice(0,3).join(', '):''}`;
+ }catch(e){result.className='error';result.textContent='저장 중 오류: '+e.message+' (일부 건이 저장되었을 수 있습니다. 다시 업로드하면 이미 저장된 출결을 비교합니다.)'}finally{acaState.busy=false;acaRenderPreview()}}
+</script>
+</body></html>
