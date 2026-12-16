@@ -743,53 +743,78 @@ function rePreview(){if(reportEditState.mode==='mock')return rePreviewMock();
 }
 
 /* 일일 리포트 1단계: 반 공통 입력 + 학생별 특이사항 + 기존 기록 연동 + PNG */
-const dailyReportState={classId:'',date:localDate(),lessonId:null,feedback:{},records:{},loaded:false};
+const dailyReportState={classId:'',date:localDate(),lessonId:null,feedback:{},records:{},history:{},tests:{},loaded:false};
 function dailyReportPage(){return `<h1>일일 리포트</h1><p class="muted">반 공통 내용은 한 번만 작성하고, 특이사항이 있는 학생만 개별 피드백을 작성해 주세요.</p><section class="panel"><div class="record-toolbar"><label>수업 날짜<input id="drDate" type="date" value="${esc(dailyReportState.date)}"></label><label>반 선택<select id="drClass"><option value="">반 선택</option>${classes.map(c=>`<option value="${esc(c.id)}" ${c.id===dailyReportState.classId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><button class="primary" onclick="drLoad()">수업 불러오기</button></div></section><div id="drBody"><p class="notice">날짜와 반을 선택한 후 수업 불러오기를 눌러 주세요. 기존 출결·숙제 기록은 읽기만 합니다.</p></div>`}
 function drMsg(t,bad=false){const e=$('drMsg');if(e){e.className=bad?'error':'success';e.textContent=t}}
-async function drLoad(){const cid=$('drClass')?.value, date=$('drDate')?.value;if(!cid||!date){alert('반과 날짜를 선택해 주세요.');return}dailyReportState.classId=cid;dailyReportState.date=date;dailyReportState.loaded=false;$('drBody').innerHTML='<section class="panel">불러오는 중...</section>';
-try{const [a,b]=await Promise.all([client.from('daily_class_lessons').select('*').eq('class_id',cid).eq('lesson_date',date).maybeSingle(),client.from('daily_records').select('student_id,attendance,homework_grade,homework_missing_note').eq('class_id',cid).eq('record_date',date)]);if(a.error)throw a.error;if(b.error)throw b.error;const lesson=a.data;let f=[];if(lesson){const r=await client.from('daily_student_feedback').select('student_id,feedback').eq('lesson_id',lesson.id);if(r.error)throw r.error;f=r.data||[]}dailyReportState.lessonId=lesson?.id||null;dailyReportState.feedback=Object.fromEntries(f.map(x=>[x.student_id,x.feedback]));dailyReportState.records=Object.fromEntries((b.data||[]).map(x=>[x.student_id,x]));dailyReportState.loaded=true;
-const members=students.filter(x=>x.class_id===cid);dailyReportState.memberIds=members.map(x=>x.id);
-$('drBody').innerHTML=`<section class="panel"><h2>반 공통 수업 내용</h2><div class="fields"><label>오늘의 수업 내용<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label><label>진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백<textarea id="drCommon" rows="3">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 특이사항</h2><p class="record-help">비워두면 공통 피드백만 표시됩니다. 출결·숙제는 기존 학습 기록에서 자동으로 불러옵니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id];return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미평가')}</div></div><label style="grid-column:span 2">개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 개별 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p><p class="muted">1단계에서는 PNG 저장만 지원합니다. 학부모 포털 발행은 다음 단계에서 추가합니다.</p></section>`;
-}catch(e){$('drBody').innerHTML=`<section class="panel"><p class="error">조회 실패: ${esc(e.message)}. SQL을 먼저 실행했는지 확인해 주세요.</p></section>`}}
-async function drSave(){if(!dailyReportState.loaded)return false;const cid=dailyReportState.classId,date=dailyReportState.date;const payload={class_id:cid,lesson_date:date,lesson_content:$('drContent').value,progress_text:$('drProgress').value,next_homework:$('drHomework').value,common_feedback:$('drCommon').value,updated_at:new Date().toISOString()};try{drMsg('저장 중...');const r=await client.from('daily_class_lessons').upsert(payload,{onConflict:'class_id,lesson_date'}).select('id').single();if(r.error)throw r.error;dailyReportState.lessonId=r.data.id;const edits=[...document.querySelectorAll('[data-dr-student]')];const rows=edits.map(el=>({lesson_id:r.data.id,student_id:el.dataset.drStudent,feedback:el.value,updated_at:new Date().toISOString()}));if(rows.length){const x=await client.from('daily_student_feedback').upsert(rows,{onConflict:'lesson_id,student_id'});if(x.error)throw x.error}dailyReportState.feedback=Object.fromEntries(edits.map(el=>[el.dataset.drStudent,el.value]));drMsg('저장 완료! 기존 출결·숙제 데이터는 변경하지 않았습니다.');return true}catch(e){drMsg('저장 실패: '+e.message,true);return false}}
+async function drLoad(){
+ const cid=$('drClass')?.value,date=$('drDate')?.value;if(!cid||!date){alert('반과 날짜를 선택해 주세요.');return}
+ dailyReportState.classId=cid;dailyReportState.date=date;dailyReportState.loaded=false;$('drBody').innerHTML='<section class="panel">불러오는 중...</section>';
+ try{
+ const members=students.filter(x=>x.class_id===cid),ids=members.map(x=>x.id);
+ const [a,b,h,t]=await Promise.all([
+ client.from('daily_class_lessons').select('*').eq('class_id',cid).eq('lesson_date',date).maybeSingle(),
+ client.from('daily_records').select('student_id,attendance,homework_grade,homework_missing_note').eq('class_id',cid).eq('record_date',date),
+ ids.length?client.from('daily_records').select('student_id,record_date,homework_grade').in('student_id',ids).lte('record_date',date).order('record_date',{ascending:false}).limit(1000):Promise.resolve({data:[]}),
+ ids.length?client.from('daily_white_tests').select('student_id,test_date,result').in('student_id',ids).lte('test_date',date).order('test_date',{ascending:false}).limit(1000):Promise.resolve({data:[]})]);
+ for(const r of [a,b,h,t])if(r.error)throw r.error;
+ const lesson=a.data;let f=[];if(lesson){const r=await client.from('daily_student_feedback').select('student_id,feedback').eq('lesson_id',lesson.id);if(r.error)throw r.error;f=r.data||[]}
+ dailyReportState.lessonId=lesson?.id||null;dailyReportState.feedback=Object.fromEntries(f.map(x=>[x.student_id,x.feedback]));dailyReportState.records=Object.fromEntries((b.data||[]).map(x=>[x.student_id,x]));
+ dailyReportState.history={};for(const r of h.data||[])(dailyReportState.history[r.student_id]??=[]).push(r);
+ dailyReportState.tests={};for(const r of t.data||[])(dailyReportState.tests[r.student_id]??=[]).push(r);
+ dailyReportState.loaded=true;dailyReportState.memberIds=ids;
+ $('drBody').innerHTML=`<section class="panel"><h2>반 공통 수업 내용</h2><p class="record-help">진도와 숙제는 반 전체에 공통으로 적용됩니다. 기존 출결·숙제 기록은 변경하지 않습니다.</p><div class="fields"><label>수업 진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label><label>추가 수업 내용 (선택)<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백 (선택)<textarea id="drCommon" rows="2">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 피드백 · 백지TEST</h2><p class="record-help">백지TEST는 실시한 날에만 PASS/FAIL을 선택하세요. 미실시는 기존 결과를 새로 추가하지 않습니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id],test=(dailyReportState.tests[x.id]||[]).find(z=>z.test_date===date);return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미검사')}</div></div><label>백지TEST<select data-dr-test="${esc(x.id)}"><option value="">미실시</option><option value="PASS" ${test?.result==='PASS'?'selected':''}>PASS</option><option value="FAIL" ${test?.result==='FAIL'?'selected':''}>FAIL</option></select></label><label>개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" onclick="drPreview('${esc(x.id)}')">미리보기</button><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p></section>`;
+ }catch(e){$('drBody').innerHTML=`<section class="panel"><p class="error">조회 실패: ${esc(e.message)}. 백지TEST SQL 적용 및 접근 권한을 확인해 주세요.</p></section>`}
+}
+async function drSave(){
+ if(!dailyReportState.loaded)return false;
+ const cid=dailyReportState.classId,date=dailyReportState.date;
+ const payload={class_id:cid,lesson_date:date,lesson_content:$('drContent').value,progress_text:$('drProgress').value,next_homework:$('drHomework').value,common_feedback:$('drCommon').value,updated_at:new Date().toISOString()};
+ try{
+ drMsg('저장 중...');const r=await client.from('daily_class_lessons').upsert(payload,{onConflict:'class_id,lesson_date'}).select('id').single();if(r.error)throw r.error;dailyReportState.lessonId=r.data.id;
+ const edits=[...document.querySelectorAll('[data-dr-student]')],rows=edits.map(el=>({lesson_id:r.data.id,student_id:el.dataset.drStudent,feedback:el.value,updated_at:new Date().toISOString()}));
+ if(rows.length){const x=await client.from('daily_student_feedback').upsert(rows,{onConflict:'lesson_id,student_id'});if(x.error)throw x.error}
+ dailyReportState.feedback=Object.fromEntries(edits.map(el=>[el.dataset.drStudent,el.value]));
+ const selections=[...document.querySelectorAll('[data-dr-test]')];const tests=selections.filter(el=>el.value).map(el=>({student_id:el.dataset.drTest,class_id:cid,test_date:date,result:el.value}));
+ if(tests.length){const z=await client.from('daily_white_tests').upsert(tests,{onConflict:'student_id,test_date'});if(z.error)throw z.error}
+ const remove=selections.filter(el=>!el.value&&(dailyReportState.tests[el.dataset.drTest]||[]).some(t=>t.test_date===date));
+ if(remove.length){const z=await client.from('daily_white_tests').delete().eq('test_date',date).in('student_id',remove.map(el=>el.dataset.drTest));if(z.error)throw z.error}
+ for(const el of selections){const arr=(dailyReportState.tests[el.dataset.drTest]||[]).filter(t=>t.test_date!==date);if(el.value)arr.push({student_id:el.dataset.drTest,test_date:date,result:el.value});arr.sort((a,b)=>b.test_date.localeCompare(a.test_date));dailyReportState.tests[el.dataset.drTest]=arr}
+ drMsg('저장 완료! 백지TEST 기록도 저장했습니다. 출결·숙제 원본은 변경하지 않았습니다.');return true;
+ }catch(e){drMsg('저장 실패: '+e.message,true);return false}
+}
 function drWrap(ctx,str,x,y,maxWidth,lineHeight){for(const paragraph of String(str||'—').split('\n')){let line='';for(const ch of paragraph){if(ctx.measureText(line+ch).width>maxWidth&&line){ctx.fillText(line,x,y);y+=lineHeight;line=''}line+=ch}ctx.fillText(line||' ',x,y);y+=lineHeight}return y}
 function drCanvas(student){
- const c=document.createElement('canvas');c.width=900;c.height=1600;
- const g=c.getContext('2d');
- // 월간/내신 리포트와 동일한 차콜 배경, 블루 제목, 네이비 카드 스타일.
- g.fillStyle='#0b0f15';g.fillRect(0,0,900,1600);
- g.fillStyle='#77c5ff';g.fillRect(55,51,5,135);
- g.fillStyle='#77c5ff';g.font='bold 23px sans-serif';g.fillText('PILTOP MATH  |  DAILY LEARNING REPORT',78,84);
- g.fillStyle='#edf3fa';g.font='bold 43px sans-serif';g.fillText('일일 학습 리포트',78,146);
- g.fillStyle='#aebccc';g.font='23px sans-serif';g.fillText(dailyReportState.date,78,183);
- function rounded(x,y,w,h,r,fill,stroke){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.stroke()}}
- rounded(45,221,810,148,13,'#171e2a','#334157');
- g.fillStyle='#a8ddff';g.font='bold 35px sans-serif';g.fillText(student.name,70,280);
- g.fillStyle='#b2bfd0';g.font='24px sans-serif';g.fillText(classes.find(x=>x.id===dailyReportState.classId)?.name||'미배정',70,327);
- const rec=dailyReportState.records[student.id];let y=405;
- function section(title,value){
-   g.fillStyle='#77c5ff';g.font='bold 24px sans-serif';g.fillText(title,57,y+26);
-   y+=44;const top=y;
-   g.font='23px sans-serif';
-   // 실제 줄 수를 먼저 측정해 카드 높이를 결정한다.
-   let lineCount=0;for(const paragraph of String(value||'—').split('\n')){let line='';for(const ch of paragraph){if(g.measureText(line+ch).width>735&&line){lineCount++;line=''}line+=ch}lineCount++}
-   const height=Math.max(74,28+lineCount*36);
-   rounded(46,top,808,height,11,'#171e2a','#334157');
-   g.fillStyle='#dce8f5';g.font='23px sans-serif';drWrap(g,value,70,top+43,735,36);
-   y=top+height+23;
- }
- section('01. 출결 및 숙제',`${attendanceNames[rec?.attendance]||'미입력'}  /  ${rec?.homework_grade?'숙제 '+rec.homework_grade:'숙제 검사 안 함'}`);
- if(rec?.attendance==='absent')section('수업 참여','결석 (아래 내용은 반 공통 수업 안내입니다)');
- section('02. 오늘의 수업 내용',$('drContent').value);
- section('03. 학습 진도',$('drProgress').value);
- section('04. 다음 수업 숙제',$('drHomework').value);
- section('05. 선생님 피드백',[$('drCommon').value,dailyReportState.feedback[student.id]||''].filter(x=>x.trim()).join('\n')||'별도 피드백 없음');
- if(y>1510)throw Error(`${student.name}: 내용이 길어 이미지 한 장에 담기지 않습니다. 내용을 줄여 주세요.`);
- g.fillStyle='#334157';g.fillRect(55,1520,790,2);
- g.fillStyle='#aebccc';g.font='20px sans-serif';g.fillText('PILTOP MATH',55,1560);
- g.textAlign='right';g.fillStyle='#77c5ff';g.fillText('제대로 배우는 깊은 수학',845,1560);g.textAlign='left';
- return c;
+ const W=900,rec=dailyReportState.records[student.id]||{},history=(dailyReportState.history[student.id]||[]).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade)).slice(0,5).reverse(),tests=(dailyReportState.tests[student.id]||[]).slice(0,5).reverse();
+ const grade=rec.homework_grade,rate=Object.prototype.hasOwnProperty.call(homeworkValues,grade)?homeworkValues[grade]:null;
+ const inspected=Object.values(dailyReportState.records).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade));const avg=inspected.length?Math.round(inspected.reduce((v,r)=>v+homeworkValues[r.homework_grade],0)/inspected.length):null;
+ const c=document.createElement('canvas');c.width=W;c.height=6000;const g=c.getContext('2d');
+ g.fillStyle='#0d131d';g.fillRect(0,0,W,c.height);
+ const round=(x,y,w,h,fill,r=18)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
+ const label=(str,x,y,size=22,color='#e4edf7',bold=false)=>{g.fillStyle=color;g.font=`${bold?'bold ':''}${size}px Arial, Malgun Gothic, sans-serif`;g.fillText(String(str),x,y)};
+ const wrap=(str,x,y,max=735,size=23,lh=37)=>{g.font=`${size}px Arial, Malgun Gothic, sans-serif`;return drWrap(g,str,x,y,max,lh)};
+ let y=82;label('✦ PILTOP MATH  ·  DAILY REPORT',55,y,22,'#83c9ff',true);y+=68;label('오늘의 학습 리포트',55,y,43,'#fff',true);y+=45;label(`${dailyReportState.date}  ·  ${classes.find(x=>x.id===dailyReportState.classId)?.name||'미배정'}`,55,y,22,'#a8b9cc');y+=52;
+ g.fillStyle='#34465b';g.fillRect(55,y,790,2);y+=57;
+ label(student.name,55,y,36,'#fff',true);
+ const status=attendanceNames[rec.attendance]||'미입력',colors={present:'#83d8b3',late:'#f2d18c',absent:'#f2a6a6',makeup:'#83c9ff'},col=colors[rec.attendance]||'#a8b9cc';
+ g.font='bold 36px Arial, Malgun Gothic, sans-serif';const nameWidth=g.measureText(student.name).width;round(78+nameWidth,y-34,112,46,'#203346',23);label(status,96+nameWidth,y-4,22,col,true);y+=40;
+ round(48,y,392,165,'#1a2738');round(460,y,392,165,'#1a2738');label('오늘 숙제 이행률',73,y+39,20,'#a8bdd3');label(rate===null?'미검사':rate+'%',73,y+104,43,'#fff',true);label(grade?grade+'등급':'검사 기록 없음',73,y+140,21,'#83c9ff');label('오늘 반 평균',485,y+39,20,'#a8bdd3');label(avg===null?'—':avg+'%',485,y+104,43,'#fff',true);label('숙제 검사 학생 '+inspected.length+'명 기준',485,y+140,19,'#a8bdd3');y+=191;
+ label('등급 기준 · A 100% / B 70% / C 50% / D 30% / E 10% / F 0%',55,y,17,'#92a3b8');y+=44;
+ const heading=(text)=>{label(text,65,y+36,24,'#fff',true);y+=68};
+ round(48,y,804,260,'#182333');heading('01. 숙제 이행률 추이');
+ if(history.length){const left=110,right=800,top=y+12,bottom=y+137;g.strokeStyle='#43556b';g.lineWidth=1;for(const v of [0,50,100]){const yy=bottom-v/100*(bottom-top);g.beginPath();g.moveTo(left,yy);g.lineTo(right,yy);g.stroke();label(v+'%',65,yy+6,16,'#93a5ba')}
+ const coords=history.map((r,i)=>({x:history.length===1?(left+right)/2:left+i*(right-left)/(history.length-1),v:homeworkValues[r.homework_grade],d:r.record_date.slice(5)}));g.strokeStyle='#83c9ff';g.lineWidth=4;g.beginPath();coords.forEach((p,i)=>{const yy=bottom-p.v/100*(bottom-top);if(i)g.lineTo(p.x,yy);else g.moveTo(p.x,yy)});g.stroke();coords.forEach(p=>{const yy=bottom-p.v/100*(bottom-top);g.fillStyle='#83c9ff';g.beginPath();g.arc(p.x,yy,6,0,Math.PI*2);g.fill();g.textAlign='center';label(p.d,p.x,bottom+33,17,'#a8bdd3');g.textAlign='left'})}
+ else label('아직 숙제 검사 기록이 없습니다.',80,y+90,21,'#a8bdd3');y+=205;
+ round(48,y,804,198,'#182333');heading('02. 백지TEST 기록');
+ if(tests.length){const cellW=145,gap=12,start=70;tests.forEach((t,i)=>{const x=start+i*(cellW+gap);round(x,y+3,cellW,87,'#223044',12);g.textAlign='center';label(t.test_date.slice(5),x+cellW/2,y+29,17,'#b6c5d8');label(t.result,x+cellW/2,y+64,22,t.result==='PASS'?'#83d8b3':'#f2a6a6',true);g.textAlign='left'});label(`최근 ${tests.length}회 중 ${tests.filter(t=>t.result==='PASS').length}회 PASS`,73,y+121,19,'#a8bdd3')}
+ else label('아직 백지TEST 기록이 없습니다.',75,y+70,21,'#a8bdd3');y+=158;
+ // Variable-height cards are measured before painting to avoid clipping.
+ function textCard(title,items){const start=y;let total=79;for(const [sub,val] of items){g.font='22px Arial, Malgun Gothic, sans-serif';let count=0;for(const p of String(val||'—').split('\n')){let line='';for(const ch of p){if(g.measureText(line+ch).width>730&&line){count++;line=''}line+=ch}count++}total+=44+count*35+15}round(48,start,804,total+15,'#182333');label(title,65,start+37,24,'#fff',true);let cursor=start+92;for(const [sub,val] of items){label(sub,73,cursor,20,'#83c9ff',true);cursor+=42;g.fillStyle='#e4edf7';cursor=wrap(val||'—',73,cursor,730,22,35)+15}y=start+total+39}
+ const lessonItems=[['수업 진도',$('drProgress').value],['다음 시간 숙제',$('drHomework').value]];if($('drContent').value.trim())lessonItems.push(['추가 수업 내용',$('drContent').value]);textCard('03. 오늘의 수업',lessonItems);
+ const feedback=[$('drCommon').value,dailyReportState.feedback[student.id]||''].filter(x=>x.trim()).join('\n');textCard('04. 개별 학습 피드백',[['선생님 피드백',feedback||'별도 피드백 없음']]);
+ label('PILTOP MATH  ·  제대로 배우는 깊은 수학',W/2,y+10,18,'#8295ab');
+ const finalH=Math.max(900,Math.ceil(y+65));const output=document.createElement('canvas');output.width=W;output.height=finalH;const og=output.getContext('2d');og.fillStyle='#0d131d';og.fillRect(0,0,W,finalH);og.drawImage(c,0,0);return output;
 }
+function drPreview(studentId){if(!dailyReportState.loaded)return;const student=students.find(x=>x.id===studentId);if(!student)return;for(const el of document.querySelectorAll('[data-dr-student]'))dailyReportState.feedback[el.dataset.drStudent]=el.value;try{const src=drCanvas(student).toDataURL('image/png');const win=window.open('','_blank');if(!win){drMsg('미리보기 팝업이 차단되었습니다. 팝업을 허용해 주세요.',true);return}win.document.write('<!doctype html><meta charset="utf-8"><title>일일 리포트 미리보기</title><body style="margin:0;background:#101010;text-align:center"><img alt="리포트 미리보기" style="max-width:100%;height:auto" src="'+src+'"></body>');win.document.close()}catch(e){drMsg('미리보기 실패: '+e.message,true)}}
 function drTriggerDownload(student){const c=drCanvas(student);const a=document.createElement('a');a.download=`일일리포트_${student.name}_${dailyReportState.date}.png`;a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}
 async function drDownloadOne(studentId){if(!dailyReportState.loaded)return;const student=students.find(x=>x.id===studentId&&x.class_id===dailyReportState.classId);if(!student){drMsg('선택한 학생을 찾을 수 없습니다.',true);return}if(!(await drSave()))return;try{drTriggerDownload(student);drMsg(`${student.name} 학생의 PNG 다운로드를 요청했습니다.`)}catch(e){drMsg('이미지 생성 실패: '+e.message,true)}}
 async function drDownloadAll(){
