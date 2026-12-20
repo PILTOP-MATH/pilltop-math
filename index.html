@@ -1134,6 +1134,11 @@ function drBookingNotices(student){
   return {...c,status:booking?'예약 완료':'예약 필요',when:booking?`${booking.book_date} ${String(booking.book_time).slice(0,5)}`:''};
  });
 }
+async function drEnsurePaperlogy(){
+ // Canvas는 글꼴 다운로드 완료 전에 그리면 시스템 폰트로 고정됩니다.
+ await Promise.all([document.fonts.load('400 22px "Paperlogy"'),document.fonts.load('500 42px "Paperlogy"'),document.fonts.load('700 22px "Paperlogy"')]);
+ await document.fonts.ready;
+}
 function drCanvas(student){
  const W=900,rec=dailyReportState.records[student.id]||{};
  const history=(dailyReportState.history[student.id]||[]).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade)).slice(0,5).reverse();
@@ -1144,22 +1149,22 @@ function drCanvas(student){
  const c=document.createElement('canvas');c.width=W;c.height=6000;const g=c.getContext('2d');
  g.fillStyle='#0d131d';g.fillRect(0,0,W,c.height);
  const round=(x,y,w,h,fill,r=18)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
- const label=(str,x,y,size=22,color='#e4edf7',bold=false)=>{g.fillStyle=color;g.font=`${bold?'bold ':''}${size}px Arial, Malgun Gothic, sans-serif`;g.fillText(String(str),x,y)};
- const wrap=(str,x,y,max=735,size=22,lh=34)=>{g.font=`${size}px Arial, Malgun Gothic, sans-serif`;g.fillStyle='#edf3fb';return drWrap(g,str,x,y,max,lh)};
+ const label=(str,x,y,size=22,color='#e4edf7',bold=false)=>{g.fillStyle=color;g.font=`${bold?'bold ':''}${size}px "Paperlogy", "Malgun Gothic", sans-serif`;g.fillText(String(str),x,y)};
+ const wrap=(str,x,y,max=735,size=22,lh=34)=>{g.font=`${size}px "Paperlogy", "Malgun Gothic", sans-serif`;g.fillStyle='#edf3fb';return drWrap(g,str,x,y,max,lh)};
  let y=52;
  label('✦ PILTOP MATH  ·  DAILY REPORT',55,y,21,'#83c9ff',true);y+=54;
- // 제목에서만 시스템 한글 고딕을 사용하여 Paperlogy의 특정 자형 겹침을 피합니다.
+ // 일일 리포트 전체를 Paperlogy로 통일합니다.
  // 글자별 그리기를 없애 자연스러운 자간으로 복원합니다.
  g.fillStyle='#fff';
- g.font='500 42px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+ g.font='500 42px "Paperlogy", "Malgun Gothic", sans-serif';
  g.fillText('오늘의 학습 리포트',55,y);
  y+=46;
  label(`${dailyReportState.date}  ·  ${classDisplayName(classes.find(x=>x.id===dailyReportState.classId),dailyReportState.date)}`,55,y,21,'#a8b9cc');y+=28;
  y+=13;g.fillStyle='#34465b';g.fillRect(55,y,790,2);y+=69;
  label(student.name,55,y,35,'#fff',true);
  const status=attendanceNames[rec.attendance]||'미입력',colors={present:'#83d8b3',late:'#f2d18c',absent:'#f2a6a6',makeup:'#83c9ff'},col=colors[rec.attendance]||'#a8b9cc';
- g.font='bold 35px Arial, Malgun Gothic, sans-serif';const nameWidth=g.measureText(student.name).width;
- const badgeX=78+nameWidth,badgeW=Math.max(66,Math.ceil(status.length*21+29));const badgeH=34,badgeY=y-28,badgeR=17;round(badgeX,badgeY,badgeW,badgeH,'#1a3b34',badgeR);g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();g.roundRect(badgeX+.7,badgeY+.7,badgeW-1.4,badgeH-1.4,badgeR);g.stroke();g.fillStyle=col;g.font='bold 19px Arial, Malgun Gothic, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(status,badgeX+badgeW/2,badgeY+badgeH/2+1);g.textBaseline='alphabetic';g.textAlign='left';y+=35;
+ g.font='bold 35px "Paperlogy", "Malgun Gothic", sans-serif';const nameWidth=g.measureText(student.name).width;
+ const badgeX=78+nameWidth,badgeW=Math.max(66,Math.ceil(status.length*21+29));const badgeH=34,badgeY=y-28,badgeR=17;round(badgeX,badgeY,badgeW,badgeH,'#1a3b34',badgeR);g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();g.roundRect(badgeX+.7,badgeY+.7,badgeW-1.4,badgeH-1.4,badgeR);g.stroke();g.fillStyle=col;g.font='bold 19px "Paperlogy", "Malgun Gothic", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(status,badgeX+badgeW/2,badgeY+badgeH/2+1);g.textBaseline='alphabetic';g.textAlign='left';y+=35;
  round(48,y,392,143,'#1a2738');round(460,y,392,143,'#1a2738');
  label('오늘 숙제 이행률',73,y+34,19,'#a8bdd3');label(rate===null?'미검사':rate+'%',73,y+90,40,'#fff',true);
  label(grade?grade+'등급':'검사 기록 없음',73,y+124,19,'#83c9ff');
@@ -1192,7 +1197,7 @@ function drCanvas(student){
  function textCard(title,items){
   const valid=items.filter(([sub,val])=>String(val??'').trim());if(!valid.length)return;
   const start=y;let total=70;
-  for(const [sub,val] of valid){g.font='22px Arial, Malgun Gothic, sans-serif';let count=0;
+  for(const [sub,val] of valid){g.font='22px "Paperlogy", "Malgun Gothic", sans-serif';let count=0;
    for(const p of String(val).split('\n')){let line='';for(const ch of p){if(g.measureText(line+ch).width>730&&line){count++;line=''}line+=ch}count++}
    total+=35+count*34+15;
   }
@@ -1218,11 +1223,12 @@ function drCanvas(student){
  const finalH=Math.max(650,Math.ceil(y+40));const output=document.createElement('canvas');output.width=W;output.height=finalH;
  const og=output.getContext('2d');og.fillStyle='#0d131d';og.fillRect(0,0,W,finalH);og.drawImage(c,0,0);return output;
 }
-function drPreview(studentId){
+async function drPreview(studentId){
  if(!dailyReportState.loaded)return;
  const student=students.find(x=>x.id===studentId);if(!student)return;
  for(const el of document.querySelectorAll('[data-dr-student]'))dailyReportState.feedback[el.dataset.drStudent]=el.value;
  try{
+  await drEnsurePaperlogy();
   const src=drCanvas(student).toDataURL('image/png');
   let overlay=document.getElementById('drPreviewOverlay');
   if(!overlay){overlay=document.createElement('div');overlay.id='drPreviewOverlay';overlay.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;padding:14px;overflow:auto;overscroll-behavior:contain';document.body.appendChild(overlay)}
@@ -1231,8 +1237,8 @@ function drPreview(studentId){
  }catch(e){drMsg('미리보기 실패: '+e.message,true)}
 }
 function drClosePreview(){document.getElementById('drPreviewOverlay')?.remove()}
-function drTriggerDownload(student){const c=drCanvas(student);const a=document.createElement('a');a.download=`일일리포트_${student.name}_${dailyReportState.date}.png`;a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}
-async function drDownloadOne(studentId){if(!dailyReportState.loaded)return;const student=membersForClass(dailyReportState.classId,dailyReportState.date).find(x=>x.id===studentId);if(!student){drMsg('선택한 학생을 찾을 수 없습니다.',true);return}if(!(await drSave()))return;try{drTriggerDownload(student);drMsg(`${student.name} 학생의 PNG 다운로드를 요청했습니다.`)}catch(e){drMsg('이미지 생성 실패: '+e.message,true)}}
+async function drTriggerDownload(student){await drEnsurePaperlogy();const c=drCanvas(student);const a=document.createElement('a');a.download=`일일리포트_${student.name}_${dailyReportState.date}.png`;a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}
+async function drDownloadOne(studentId){if(!dailyReportState.loaded)return;const student=membersForClass(dailyReportState.classId,dailyReportState.date).find(x=>x.id===studentId);if(!student){drMsg('선택한 학생을 찾을 수 없습니다.',true);return}if(!(await drSave()))return;try{await drTriggerDownload(student);drMsg(`${student.name} 학생의 PNG 다운로드를 요청했습니다.`)}catch(e){drMsg('이미지 생성 실패: '+e.message,true)}}
 async function drDownloadAll(){
  if(!dailyReportState.loaded)return;
  const members=membersForClass(dailyReportState.classId,dailyReportState.date);
@@ -1242,6 +1248,7 @@ async function drDownloadAll(){
  const button=document.querySelector('button[onclick="drDownloadAll()"]');
  if(button)button.disabled=true;
  try{
+  await drEnsurePaperlogy();
   const zip=new JSZip();
   for(let i=0;i<members.length;i++){
    const st=members[i];
