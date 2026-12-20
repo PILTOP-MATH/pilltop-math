@@ -76,7 +76,7 @@ function termForDate(date){return terms.find(t=>t.start_date<=date&&t.end_date>=
 function isGradeClass(c){return ['중1','중2','중3'].includes(c?.name)}
 function isExamDate(date){const t=termForDate(date);return !t||t.term_type==='exam'}
 function availableClasses(date){return classes.filter(c=>isExamDate(date)?isGradeClass(c):!isGradeClass(c))}
-function classDisplayName(c,date){return c?(isGradeClass(c)&&isExamDate(date)?c.name+' (내신대비기간)':c.name):'미배정'}
+function classDisplayName(c,date){return c?c.name:'미배정'}
 function classOptionsForDate(date,selected){return '<option value="">반 선택</option>'+availableClasses(date).map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(classDisplayName(c,date))}</option>`).join('')}
 function updateDateClassSelect(dateId,classId){const date=$(dateId)?.value,select=$(classId);if(!select)return;const prev=select.value;select.innerHTML=classOptionsForDate(date,prev);if(!availableClasses(date).some(c=>c.id===prev))select.value=''}
 function membersForClass(classId,date){
@@ -924,35 +924,77 @@ async function drSave(){
 }
 function drWrap(ctx,str,x,y,maxWidth,lineHeight){for(const paragraph of String(str||'—').split('\n')){let line='';for(const ch of paragraph){if(ctx.measureText(line+ch).width>maxWidth&&line){ctx.fillText(line,x,y);y+=lineHeight;line=''}line+=ch}ctx.fillText(line||' ',x,y);y+=lineHeight}return y}
 function drCanvas(student){
- const W=900,rec=dailyReportState.records[student.id]||{},history=(dailyReportState.history[student.id]||[]).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade)).slice(0,5).reverse(),tests=(dailyReportState.tests[student.id]||[]).slice(0,5).reverse();
+ const W=900,rec=dailyReportState.records[student.id]||{};
+ const history=(dailyReportState.history[student.id]||[]).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade)).slice(0,5).reverse();
+ const tests=(dailyReportState.tests[student.id]||[]).filter(t=>t.result==='PASS'||t.result==='FAIL').slice(0,5).reverse();
  const grade=rec.homework_grade,rate=Object.prototype.hasOwnProperty.call(homeworkValues,grade)?homeworkValues[grade]:null;
- const inspected=Object.values(dailyReportState.records).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade));const avg=inspected.length?Math.round(inspected.reduce((v,r)=>v+homeworkValues[r.homework_grade],0)/inspected.length):null;
+ const inspected=Object.values(dailyReportState.records).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade));
+ const avg=inspected.length?Math.round(inspected.reduce((v,r)=>v+homeworkValues[r.homework_grade],0)/inspected.length):null;
  const c=document.createElement('canvas');c.width=W;c.height=6000;const g=c.getContext('2d');
  g.fillStyle='#0d131d';g.fillRect(0,0,W,c.height);
  const round=(x,y,w,h,fill,r=18)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
  const label=(str,x,y,size=22,color='#e4edf7',bold=false)=>{g.fillStyle=color;g.font=`${bold?'bold ':''}${size}px Arial, Malgun Gothic, sans-serif`;g.fillText(String(str),x,y)};
- const wrap=(str,x,y,max=735,size=23,lh=37)=>{g.font=`${size}px Arial, Malgun Gothic, sans-serif`;return drWrap(g,str,x,y,max,lh)};
- let y=64;label('✦ PILTOP MATH  ·  DAILY REPORT',55,y,22,'#83c9ff',true);y+=58;label('오늘의 학습 리포트',55,y,43,'#fff',true);y+=42;label(`${dailyReportState.date}  ·  ${classDisplayName(classes.find(x=>x.id===dailyReportState.classId),dailyReportState.date)}`,55,y,22,'#a8b9cc');y+=35;
- g.fillStyle='#34465b';g.fillRect(55,y,790,2);y+=46;
- label(student.name,55,y,36,'#fff',true);
+ const wrap=(str,x,y,max=735,size=22,lh=34)=>{g.font=`${size}px Arial, Malgun Gothic, sans-serif`;return drWrap(g,str,x,y,max,lh)};
+ let y=56;
+ label('✦ PILTOP MATH  ·  DAILY REPORT',55,y,21,'#83c9ff',true);y+=54;
+ label('오늘의 학습 리포트',55,y,42,'#fff',true);y+=42;
+ label(`${dailyReportState.date}  ·  ${classDisplayName(classes.find(x=>x.id===dailyReportState.classId),dailyReportState.date)}`,55,y,21,'#a8b9cc');y+=28;
+ g.fillStyle='#34465b';g.fillRect(55,y,790,2);y+=43;
+ label(student.name,55,y,35,'#fff',true);
  const status=attendanceNames[rec.attendance]||'미입력',colors={present:'#83d8b3',late:'#f2d18c',absent:'#f2a6a6',makeup:'#83c9ff'},col=colors[rec.attendance]||'#a8b9cc';
- g.font='bold 36px Arial, Malgun Gothic, sans-serif';const nameWidth=g.measureText(student.name).width;round(78+nameWidth,y-34,112,46,'#203346',23);label(status,96+nameWidth,y-4,22,col,true);y+=30;
- round(48,y,392,165,'#1a2738');round(460,y,392,165,'#1a2738');label('오늘 숙제 이행률',73,y+39,20,'#a8bdd3');label(rate===null?'미검사':rate+'%',73,y+104,43,'#fff',true);label(grade?grade+'등급':'검사 기록 없음',73,y+140,21,'#83c9ff');label('오늘 반 평균',485,y+39,20,'#a8bdd3');label(avg===null?'—':avg+'%',485,y+104,43,'#fff',true);const delta=rate===null||avg===null?null:rate-avg;label(delta===null?'반 평균 비교 불가':delta===0?'반 평균과 동일':`반 평균 대비 ${delta>0?'+':''}${delta}%p`,485,y+140,19,delta===null?'#a8bdd3':delta>=0?'#83d8b3':'#f2a6a6');y+=180;
- label('등급 기준 · A 100% / B 70% / C 50% / D 30% / E 10% / F 0%',55,y,17,'#92a3b8');y+=44;
- const heading=(text)=>{label(text,65,y+36,24,'#fff',true);y+=68};
- round(48,y,804,260,'#182333');heading('01. 숙제 이행률 추이');
- if(history.length){const left=142,right=758,top=y+12,bottom=y+137;g.strokeStyle='#43556b';g.lineWidth=1;for(const v of [0,50,100]){const yy=bottom-v/100*(bottom-top);g.beginPath();g.moveTo(left,yy);g.lineTo(right,yy);g.stroke();g.textAlign='right';label(v+'%',left-18,yy+6,16,'#93a5ba');g.textAlign='left'}
- const coords=history.map((r,i)=>({x:history.length===1?(left+right)/2:left+i*(right-left)/(history.length-1),v:homeworkValues[r.homework_grade],d:r.record_date.slice(5)}));g.strokeStyle='#83c9ff';g.lineWidth=4;g.beginPath();coords.forEach((p,i)=>{const yy=bottom-p.v/100*(bottom-top);if(i)g.lineTo(p.x,yy);else g.moveTo(p.x,yy)});g.stroke();coords.forEach(p=>{const yy=bottom-p.v/100*(bottom-top);g.fillStyle='#83c9ff';g.beginPath();g.arc(p.x,yy,6,0,Math.PI*2);g.fill();g.textAlign='center';label(p.d,p.x,bottom+33,17,'#a8bdd3');g.textAlign='left'})}
- else label('아직 숙제 검사 기록이 없습니다.',80,y+90,21,'#a8bdd3');y+=205;
- round(48,y,804,198,'#182333');heading('02. 백지TEST 기록');
- if(tests.length){const cellW=145,gap=12,start=70;tests.forEach((t,i)=>{const x=start+i*(cellW+gap);round(x,y+3,cellW,87,'#223044',12);g.textAlign='center';label(t.test_date.slice(5),x+cellW/2,y+29,17,'#b6c5d8');label(t.result,x+cellW/2,y+64,22,t.result==='PASS'?'#83d8b3':'#f2a6a6',true);g.textAlign='left'});label(`최근 ${tests.length}회 중 ${tests.filter(t=>t.result==='PASS').length}회 PASS`,73,y+121,19,'#a8bdd3')}
- else label('아직 백지TEST 기록이 없습니다.',75,y+70,21,'#a8bdd3');y+=158;
- // Variable-height cards are measured before painting to avoid clipping.
- function textCard(title,items){const start=y;let total=79;for(const [sub,val] of items){g.font='22px Arial, Malgun Gothic, sans-serif';let count=0;for(const p of String(val||'—').split('\n')){let line='';for(const ch of p){if(g.measureText(line+ch).width>730&&line){count++;line=''}line+=ch}count++}total+=44+count*35+15}round(48,start,804,total+15,'#182333');label(title,65,start+37,24,'#fff',true);let cursor=start+92;for(const [sub,val] of items){label(sub,73,cursor,20,'#83c9ff',true);cursor+=42;g.fillStyle='#e4edf7';cursor=wrap(val||'—',73,cursor,730,22,35)+15}y=start+total+39}
- const lessonItems=[['수업 진도',drStudentValue(student.id,'progress','drProgress')],['다음 시간 숙제',drStudentValue(student.id,'homework','drHomework')]];if($('drContent').value.trim())lessonItems.push(['추가 수업 내용',$('drContent').value]);textCard('03. 오늘의 수업',lessonItems);
- const feedback=[$('drCommon').value,dailyReportState.feedback[student.id]||''].filter(x=>x.trim()).join('\n');textCard('04. 개별 학습 피드백',[['선생님 피드백',feedback||'별도 피드백 없음']]);
- label('PILTOP MATH  ·  제대로 배우는 깊은 수학',W/2,y+10,18,'#8295ab');
- const finalH=Math.max(1150,Math.ceil(y+48));const output=document.createElement('canvas');output.width=W;output.height=finalH;const og=output.getContext('2d');og.fillStyle='#0d131d';og.fillRect(0,0,W,finalH);og.drawImage(c,0,0);return output;
+ g.font='bold 35px Arial, Malgun Gothic, sans-serif';const nameWidth=g.measureText(student.name).width;
+ round(77+nameWidth,y-31,112,43,'#203346',22);label(status,95+nameWidth,y-4,21,col,true);y+=23;
+ round(48,y,392,143,'#1a2738');round(460,y,392,143,'#1a2738');
+ label('오늘 숙제 이행률',73,y+34,19,'#a8bdd3');label(rate===null?'미검사':rate+'%',73,y+90,40,'#fff',true);
+ label(grade?grade+'등급':'검사 기록 없음',73,y+124,19,'#83c9ff');
+ label('오늘 반 평균',485,y+34,19,'#a8bdd3');label(avg===null?'—':avg+'%',485,y+90,40,'#fff',true);
+ const delta=rate===null||avg===null?null:rate-avg;
+ label(delta===null?'반 평균 비교 불가':delta===0?'반 평균과 동일':`반 평균 대비 ${delta>0?'+':''}${delta}%p`,485,y+124,18,delta===null?'#a8bdd3':delta>=0?'#83d8b3':'#f2a6a6');
+ y+=159;label('등급 기준 · A 100% / B 70% / C 50% / D 30% / E 10% / F 0%',55,y,16,'#92a3b8');y+=29;
+ let section=0;
+ const sectionTitle=(text)=>`${String(++section).padStart(2,'0')}. ${text}`;
+ // Compact chart; plot and dates share the same horizontal axis and y-axis labels are right aligned.
+ const chartY=y,chartH=219;
+ round(48,chartY,804,chartH,'#182333');label(sectionTitle('숙제 이행률 추이'),65,chartY+36,23,'#fff',true);
+ if(history.length){
+  const left=142,right=758,top=chartY+76,bottom=chartY+166;
+  g.strokeStyle='#43556b';g.lineWidth=1;
+  for(const v of [0,50,100]){const yy=bottom-v/100*(bottom-top);g.beginPath();g.moveTo(left,yy);g.lineTo(right,yy);g.stroke();g.textAlign='right';label(v+'%',left-18,yy+6,16,'#93a5ba');g.textAlign='left'}
+  const coords=history.map((r,i)=>({x:history.length===1?(left+right)/2:left+i*(right-left)/(history.length-1),v:homeworkValues[r.homework_grade],d:r.record_date.slice(5)}));
+  g.strokeStyle='#83c9ff';g.lineWidth=4;g.beginPath();coords.forEach((p,i)=>{const yy=bottom-p.v/100*(bottom-top);if(i)g.lineTo(p.x,yy);else g.moveTo(p.x,yy)});g.stroke();
+  coords.forEach(p=>{const yy=bottom-p.v/100*(bottom-top);g.fillStyle='#83c9ff';g.beginPath();g.arc(p.x,yy,6,0,Math.PI*2);g.fill();g.textAlign='center';label(p.d,p.x,bottom+28,16,'#a8bdd3');g.textAlign='left'});
+ }else label('아직 숙제 검사 기록이 없습니다.',75,chartY+123,20,'#a8bdd3');
+ y+=chartH+15;
+ // Hide empty whiteboard-test section entirely.
+ if(tests.length){
+  const testY=y;round(48,testY,804,159,'#182333');label(sectionTitle('백지TEST 기록'),65,testY+36,23,'#fff',true);
+  const cellW=145,gap=12,start=70;
+  tests.forEach((t,i)=>{const x=start+i*(cellW+gap);round(x,testY+53,cellW,65,'#223044',12);g.textAlign='center';label(t.test_date.slice(5),x+cellW/2,testY+77,16,'#b6c5d8');label(t.result,x+cellW/2,testY+104,21,t.result==='PASS'?'#83d8b3':'#f2a6a6',true);g.textAlign='left'});
+  label(`최근 ${tests.length}회 중 ${tests.filter(t=>t.result==='PASS').length}회 PASS`,73,testY+144,17,'#a8bdd3');y+=174;
+ }
+ // Measure the wrapped original text before drawing each card. Do not rewrite lesson text.
+ function textCard(title,items){
+  const valid=items.filter(([sub,val])=>String(val??'').trim());if(!valid.length)return;
+  const start=y;let total=70;
+  for(const [sub,val] of valid){g.font='22px Arial, Malgun Gothic, sans-serif';let count=0;
+   for(const p of String(val).split('\n')){let line='';for(const ch of p){if(g.measureText(line+ch).width>730&&line){count++;line=''}line+=ch}count++}
+   total+=34+count*34+12;
+  }
+  round(48,start,804,total+8,'#182333');label(sectionTitle(title),65,start+35,23,'#fff',true);
+  let cursor=start+79;
+  for(const [sub,val] of valid){label(sub,73,cursor,19,'#83c9ff',true);cursor+=34;cursor=wrap(val,73,cursor,730,22,34)+12}
+  y=start+total+23;
+ }
+ const lessonItems=[['수업 진도',drStudentValue(student.id,'progress','drProgress')],['다음 시간 숙제',drStudentValue(student.id,'homework','drHomework')]];
+ if($('drContent').value.trim())lessonItems.push(['추가 수업 내용',$('drContent').value]);
+ textCard('오늘의 수업',lessonItems);
+ const common=$('drCommon').value.trim(),individual=(dailyReportState.feedback[student.id]||'').trim();
+ // Keep shared and individual feedback intact; omit the section only when both are empty.
+ const feedback=[common,individual].filter(Boolean).join('\n');
+ if(feedback)textCard('개별 학습 피드백',[['선생님 피드백',feedback]]);
+ label('PILTOP MATH  ·  제대로 배우는 깊은 수학',W/2,y+9,17,'#8295ab');
+ const finalH=Math.max(650,Math.ceil(y+40));const output=document.createElement('canvas');output.width=W;output.height=finalH;
+ const og=output.getContext('2d');og.fillStyle='#0d131d';og.fillRect(0,0,W,finalH);og.drawImage(c,0,0);return output;
 }
 function drPreview(studentId){
  if(!dailyReportState.loaded)return;
