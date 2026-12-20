@@ -137,7 +137,25 @@ function openEditModal(title,fields,onSave){closeEditModal();const root=$('editM
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModalRoot')?.firstElementChild)closeEditModal()});
 async function updateFromModal(table,id,payload){const result=await client.from(table).update(payload).eq('id',id);if(result.error)throw result.error;await load();return true}
 function editClass(id){const c=classes.find(x=>x.id===id);if(!c)return;openEditModal('반 정보 수정',`<label class="wide">반 이름<input name="name" required maxlength="80" value="${esc(c.name)}"></label><label>담당 선생님<input name="teacher_name" maxlength="80" value="${esc(c.teacher_name)}"></label><label class="wide">반 공통 교재<textarea name="textbooks" rows="3">${esc(c.textbooks||'')}</textarea></label><label class="wide">과정별 단원 (한 줄에 하나)<textarea name="course_units" rows="5">${esc(c.course_units||'')}</textarea></label>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('반 이름을 입력해 주세요.');return updateFromModal('classes',id,{name,teacher_name:String(d.get('teacher_name')||'').trim()||null,textbooks:String(d.get('textbooks')||'').trim(),course_units:String(d.get('course_units')||'').trim()})})}
-function editStudent(id){const s=students.find(x=>x.id===id);if(!s)return;const grades=['중1','중2','중3','고1','고2','고3'];if(s.grade&&!grades.includes(s.grade))grades.push(s.grade);const gradeOptions=grades.map(g=>`<option value="${esc(g)}" ${s.grade===g?'selected':''}>${esc(g)}</option>`).join('');openEditModal('학생 정보 수정',`<label class="wide">학생 이름<input name="name" required maxlength="80" value="${esc(s.name)}"></label><label class="wide">학교<input name="school" maxlength="100" value="${esc(s.school)}"></label><label>학년<select name="grade">${gradeOptions}</select></label>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('학생 이름을 입력해 주세요.');return updateFromModal('students',id,{name,school:String(d.get('school')||'').trim()||null,grade:String(d.get('grade')||'')})})}
+function editStudent(id){const s=students.find(x=>x.id===id);if(!s)return;const grades=['중1','중2','중3','고1','고2','고3'];if(s.grade&&!grades.includes(s.grade))grades.push(s.grade);const gradeOptions=grades.map(g=>`<option value="${esc(g)}" ${s.grade===g?'selected':''}>${esc(g)}</option>`).join('');openEditModal('학생 정보 수정',`<label class="wide">학생 이름<input name="name" required maxlength="80" value="${esc(s.name)}"></label><label class="wide">학교<input name="school" maxlength="100" value="${esc(s.school)}"></label><label>학년<select name="grade">${gradeOptions}</select></label><div class="wide" style="padding:12px;border:1px solid #42526b;border-radius:10px"><b>학생 예약 인증 코드</b><p class="muted" style="margin:5px 0">코드는 발급할 때 한 번만 표시됩니다. 재발급하면 기존 코드는 사용할 수 없습니다.</p><div id="bookingCodeStatus" class="muted">발급 상태 확인 중...</div><button type="button" class="secondary" id="bookingCodeIssue" onclick="issueStudentBookingCode('${s.id}')">인증 코드 발급 / 재발급</button><div id="bookingCodeResult" style="display:none;margin-top:10px"><label>새 인증 코드<input id="bookingCodeValue" readonly autocomplete="off"></label><button type="button" class="secondary" onclick="copyStudentBookingCode()">코드 복사</button></div></div>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('학생 이름을 입력해 주세요.');return updateFromModal('students',id,{name,school:String(d.get('school')||'').trim()||null,grade:String(d.get('grade')||'')})});checkStudentBookingCodeStatus(id)}
+async function checkStudentBookingCodeStatus(id){
+ const el=$('bookingCodeStatus');if(!el)return;
+ try{const {data,error}=await client.rpc('admin_booking_code_status',{p_student_id:id});if(error)throw error;
+ el.textContent=data?'발급 완료 · 기존 코드는 보안상 다시 표시되지 않습니다.':'미발급';
+ }catch(e){el.textContent='발급 상태 조회 불가: '+e.message+' (추가 SQL 적용 확인)'}
+}
+async function issueStudentBookingCode(id){
+ const btn=$('bookingCodeIssue');if(!btn)return;
+ if(!confirm('인증 코드를 발급/재발급할까요? 기존 코드가 있다면 즉시 무효화됩니다.'))return;
+ btn.disabled=true;
+ try{const {data,error}=await client.rpc('admin_issue_booking_code',{p_student_id:id});if(error)throw error;
+ const value=$('bookingCodeValue'),panel=$('bookingCodeResult');if(value&&panel){value.value=data;panel.style.display='block';}
+ const status=$('bookingCodeStatus');if(status)status.textContent='발급 완료 · 이 화면을 닫기 전에 학생에게 전달하세요.';
+ }catch(e){alert('코드 발급 실패: '+e.message+'\n예약 시스템 설치 SQL의 함수 및 권한을 확인해 주세요.')}finally{btn.disabled=false}
+}
+async function copyStudentBookingCode(){const value=$('bookingCodeValue')?.value;if(!value)return;
+ try{await navigator.clipboard.writeText(value);alert('인증 코드를 복사했습니다.')}catch(e){const input=$('bookingCodeValue');input.focus();input.select();alert('코드를 선택했어요. Ctrl+C로 복사해 주세요.')}
+}
 async function deleteRow(table,id){if(!confirm('정말 삭제할까요?'))return;await write(table,'delete',null,id)}
 /* 학습 기록: Supabase daily_records에만 저장하며 기존 학생·반 기능을 변경하지 않습니다. */
 const recordState={mode:'class',date:localDate(),classId:'',studentId:'',month:localDate().slice(0,7),rows:[],history:[],busy:false};
