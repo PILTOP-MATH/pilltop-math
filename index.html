@@ -1149,11 +1149,11 @@ function drCanvas(student){
  let y=52;
  label('✦ PILTOP MATH  ·  DAILY REPORT',55,y,21,'#83c9ff',true);y+=54;
  // 제목은 글자별로 간격을 주어 획이 붙어 보이지 않도록 표시합니다.
- g.fillStyle='#fff';g.font='bold 42px Arial, Malgun Gothic, sans-serif';
+ g.fillStyle='#fff';g.font='700 42px Paperlogy, Malgun Gothic, sans-serif';
  let titleX=55;
  for(const char of '오늘의 학습 리포트'){
    g.fillText(char,titleX,y);
-   titleX+=g.measureText(char).width+2;
+   titleX+=g.measureText(char).width+(char===' '?8:6);
  }
  y+=46;
  label(`${dailyReportState.date}  ·  ${classDisplayName(classes.find(x=>x.id===dailyReportState.classId),dailyReportState.date)}`,55,y,21,'#a8b9cc');y+=28;
