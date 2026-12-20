@@ -66,11 +66,11 @@ body.modal-open{overflow:hidden}
 @media(max-width:760px){.stat-filter{grid-template-columns:1fr}.stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #reFields textarea{font:inherit} @media(max-width:760px){#reFields{grid-template-columns:1fr!important}} .mock-scope-group{border:1px solid #454545;border-radius:10px;padding:12px;margin-bottom:10px;background:#202020}.mock-scope-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:9px}.mock-scope-heading button{font-size:12px;padding:6px 9px}.mock-scope-items{display:flex;flex-wrap:wrap;gap:8px}.mock-scope-option{display:flex;flex-direction:row;align-items:center;gap:7px;padding:8px 10px;border:1px solid #555;border-radius:8px;cursor:pointer}.mock-scope-option input{width:auto}@media(max-width:520px){.mock-scope-heading{align-items:flex-start}.mock-scope-items{display:grid;grid-template-columns:1fr 1fr}}
 </style></head><body><header><div><div class="logo">✦ PILTOP MATH</div><div class="muted">학습 관리 시스템 · 관리자 </div></div><div id="sessionInfo" class="muted"></div></header><div id="setup" class="auth panel"><h1>Supabase 연결 설정</h1><p class="muted">처음 한 번만 프로젝트 URL과 Publishable key를 입력해 주세요. 이 브라우저에만 저장됩니다.</p><form id="setupForm"><label>Project URL<input id="url" type="url" required placeholder="https://xxxxx.supabase.co" autocomplete="off"></label><br><label>Publishable key<input id="key" required placeholder="sb_publishable_..." autocomplete="off"></label><p class="notice">반드시 <b>Publishable key</b>만 사용하세요. Secret / service_role 키나 DB 비밀번호는 입력하지 마세요. GitHub 파일에 키를 직접 저장할 필요가 없습니다.</p><button class="primary">연결 설정 저장</button></form><p id="setupError" class="error"></p></div><div id="login" class="auth panel hide"><h1>관리자 로그인</h1><p class="muted">Supabase Authentication에 등록한 계정으로 로그인하세요.</p><form id="loginForm"><label>이메일<input id="email" type="email" required autocomplete="username"></label><br><label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label><div class="actions"><button class="primary">로그인</button><button type="button" class="secondary" id="changeConfig">연결 설정 변경</button></div></form><p id="loginError" class="error"></p></div><div id="app" class="shell hide"><aside id="nav"></aside><main id="content"></main></div><div id="editModalRoot"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script>
-const configKey='pilltop_supabase_config_v1';let client=null,me=null,page='dashboard',classes=[],students=[],terms=[],termAssignments=[];const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const show=id=>['setup','login','app'].forEach(x=>$(x).classList.toggle('hide',x!==id));const menus=[['dashboard','대시보드'],['students','학생 관리'],['classes','반 관리'],['terms','분기·반 배정'],['homework','학습 기록 관리'],['scores','성적 관리'],['mathflat','매쓰플랫 PDF 등록'],['mockExam','적중모의고사 엑셀 등록'],['statistics','월간 통계'],['reportEditor','월간 리포트 작성'],['dailyReport','일일 리포트'],['parentLinks','학부모 링크 관리']];function initClient(c){if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(c.url)||!/^sb_publishable_/.test(c.key))throw Error('Supabase Project URL과 Publishable key를 확인해 주세요.');if(!window.supabase)throw Error('Supabase 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');client=window.supabase.createClient(c.url.replace(/\/$/,''),c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}async function boot(){let c;try{c=JSON.parse(localStorage.getItem(configKey)||'null');if(!c){show('setup');return}initClient(c);const {data:{user},error}=await client.auth.getUser();if(error||!user){show('login');return}me=user;await load()}catch(e){show('setup');$('setupError').textContent=e.message}}$('setupForm').onsubmit=async e=>{e.preventDefault();$('setupError').textContent='';const c={url:$('url').value.trim(),key:$('key').value.trim()};try{initClient(c);localStorage.setItem(configKey,JSON.stringify(c));show('login')}catch(err){$('setupError').textContent=err.message}};$('changeConfig').onclick=()=>{const c=JSON.parse(localStorage.getItem(configKey)||'null');if(c){$('url').value=c.url;$('key').value=c.key}show('setup')};$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const button=e.target.querySelector('button');button.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;me=data.user;$('password').value='';await load()}catch(err){$('loginError').textContent=err.message}finally{button.disabled=false}};async function logout(){await client.auth.signOut();me=null;students=[];classes=[];show('login')};async function load(){try{const [a,b]=await Promise.all([client.from('classes').select('id,name,grade,teacher_name,schedule,created_at,textbooks,course_units').order('created_at',{ascending:false}),client.from('students').select('id,name,school,grade,class_id,created_at').order('created_at',{ascending:false})]);if(a.error)throw a.error;if(b.error)throw b.error;classes=a.data;students=b.data;
+const configKey='pilltop_supabase_config_v1';let client=null,me=null,page='dashboard',classes=[],students=[],terms=[],termAssignments=[];const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const show=id=>['setup','login','app'].forEach(x=>$(x).classList.toggle('hide',x!==id));const menus=[['dashboard','대시보드'],['students','학생 관리'],['bookingManage','학습 보완 관리'],['classes','반 관리'],['terms','분기·반 배정'],['homework','학습 기록 관리'],['scores','성적 관리'],['mathflat','매쓰플랫 PDF 등록'],['mockExam','적중모의고사 엑셀 등록'],['statistics','월간 통계'],['reportEditor','월간 리포트 작성'],['dailyReport','일일 리포트'],['parentLinks','학부모 링크 관리']];function initClient(c){if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(c.url)||!/^sb_publishable_/.test(c.key))throw Error('Supabase Project URL과 Publishable key를 확인해 주세요.');if(!window.supabase)throw Error('Supabase 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');client=window.supabase.createClient(c.url.replace(/\/$/,''),c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}async function boot(){let c;try{c=JSON.parse(localStorage.getItem(configKey)||'null');if(!c){show('setup');return}initClient(c);const {data:{user},error}=await client.auth.getUser();if(error||!user){show('login');return}me=user;await load()}catch(e){show('setup');$('setupError').textContent=e.message}}$('setupForm').onsubmit=async e=>{e.preventDefault();$('setupError').textContent='';const c={url:$('url').value.trim(),key:$('key').value.trim()};try{initClient(c);localStorage.setItem(configKey,JSON.stringify(c));show('login')}catch(err){$('setupError').textContent=err.message}};$('changeConfig').onclick=()=>{const c=JSON.parse(localStorage.getItem(configKey)||'null');if(c){$('url').value=c.url;$('key').value=c.key}show('setup')};$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';const button=e.target.querySelector('button');button.disabled=true;try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;me=data.user;$('password').value='';await load()}catch(err){$('loginError').textContent=err.message}finally{button.disabled=false}};async function logout(){await client.auth.signOut();me=null;students=[];classes=[];show('login')};async function load(){try{const [a,b]=await Promise.all([client.from('classes').select('id,name,grade,teacher_name,schedule,created_at,textbooks,course_units').order('created_at',{ascending:false}),client.from('students').select('id,name,school,grade,class_id,created_at').order('created_at',{ascending:false})]);if(a.error)throw a.error;if(b.error)throw b.error;classes=a.data;students=b.data;
 const tr=await client.from('academic_terms').select('id,name,start_date,end_date,term_type').order('start_date',{ascending:false});
 if(!tr.error){terms=tr.data||[];const ar=await client.from('term_student_classes').select('term_id,student_id,class_id');termAssignments=ar.error?[]:(ar.data||[])}
 else {terms=[];termAssignments=[]}
-show('app');$('sessionInfo').innerHTML=`${esc(me.email)} <button class="secondary" onclick="logout()">로그아웃</button>`;render()}catch(err){show('login');$('loginError').textContent='데이터 조회 실패: '+err.message+'\n관리자 역할 및 RLS 정책을 확인해 주세요.'}}function go(p){page=p;render()}function render(){$('nav').innerHTML=menus.map(([p,n])=>`<button class="${p===page?'active':''}" onclick="go('${p}')">${n}</button>`).join('');$('content').innerHTML=({dashboard:dashboard,students:studentsPage,classes:classesPage,terms:termsPage,homework:homeworkPage,scores:scoresPage,mathflat:mathflatPage,mockExam:mockExamPage,statistics:statisticsPage,reportEditor:reportEditorPage,dailyReport:dailyReportPage,parentLinks:parentLinksPage})[page]?.()||`<h1>${menus.find(m=>m[0]===page)[1]}</h1><div class="panel"><p class="notice">이 메뉴는 이전 프로토타입의 구성만 유지했습니다. 온라인 저장 및 접근 권한 설계 후 다음 단계에서 연결할 예정입니다. 현재는 학생·반 관리만 실제 Supabase에 저장됩니다.</p></div>`}
+show('app');$('sessionInfo').innerHTML=`${esc(me.email)} <button class="secondary" onclick="logout()">로그아웃</button>`;render()}catch(err){show('login');$('loginError').textContent='데이터 조회 실패: '+err.message+'\n관리자 역할 및 RLS 정책을 확인해 주세요.'}}function go(p){page=p;render()}function render(){$('nav').innerHTML=menus.map(([p,n])=>`<button class="${p===page?'active':''}" onclick="go('${p}')">${n}</button>`).join('');$('content').innerHTML=({dashboard:dashboard,students:studentsPage,bookingManage:bookingManagePage,classes:classesPage,terms:termsPage,homework:homeworkPage,scores:scoresPage,mathflat:mathflatPage,mockExam:mockExamPage,statistics:statisticsPage,reportEditor:reportEditorPage,dailyReport:dailyReportPage,parentLinks:parentLinksPage})[page]?.()||`<h1>${menus.find(m=>m[0]===page)[1]}</h1><div class="panel"><p class="notice">이 메뉴는 이전 프로토타입의 구성만 유지했습니다. 온라인 저장 및 접근 권한 설계 후 다음 단계에서 연결할 예정입니다. 현재는 학생·반 관리만 실제 Supabase에 저장됩니다.</p></div>`}
 let termSelectedId='';
 function termForDate(date){return terms.find(t=>t.start_date<=date&&t.end_date>=date)||null}
 function isGradeClass(c){return ['중1','중2','중3'].includes(c?.name)}
@@ -137,7 +137,125 @@ function openEditModal(title,fields,onSave){closeEditModal();const root=$('editM
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModalRoot')?.firstElementChild)closeEditModal()});
 async function updateFromModal(table,id,payload){const result=await client.from(table).update(payload).eq('id',id);if(result.error)throw result.error;await load();return true}
 function editClass(id){const c=classes.find(x=>x.id===id);if(!c)return;openEditModal('반 정보 수정',`<label class="wide">반 이름<input name="name" required maxlength="80" value="${esc(c.name)}"></label><label>담당 선생님<input name="teacher_name" maxlength="80" value="${esc(c.teacher_name)}"></label><label class="wide">반 공통 교재<textarea name="textbooks" rows="3">${esc(c.textbooks||'')}</textarea></label><label class="wide">과정별 단원 (한 줄에 하나)<textarea name="course_units" rows="5">${esc(c.course_units||'')}</textarea></label>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('반 이름을 입력해 주세요.');return updateFromModal('classes',id,{name,teacher_name:String(d.get('teacher_name')||'').trim()||null,textbooks:String(d.get('textbooks')||'').trim(),course_units:String(d.get('course_units')||'').trim()})})}
-function editStudent(id){const s=students.find(x=>x.id===id);if(!s)return;const grades=['중1','중2','중3','고1','고2','고3'];if(s.grade&&!grades.includes(s.grade))grades.push(s.grade);const gradeOptions=grades.map(g=>`<option value="${esc(g)}" ${s.grade===g?'selected':''}>${esc(g)}</option>`).join('');openEditModal('학생 정보 수정',`<label class="wide">학생 이름<input name="name" required maxlength="80" value="${esc(s.name)}"></label><label class="wide">학교<input name="school" maxlength="100" value="${esc(s.school)}"></label><label>학년<select name="grade">${gradeOptions}</select></label><div class="wide" style="padding:12px;border:1px solid #42526b;border-radius:10px"><b>학생 예약 인증 코드</b><p class="muted" style="margin:5px 0">코드는 발급할 때 한 번만 표시됩니다. 재발급하면 기존 코드는 사용할 수 없습니다.</p><div id="bookingCodeStatus" class="muted">발급 상태 확인 중...</div><button type="button" class="secondary" id="bookingCodeIssue" onclick="issueStudentBookingCode('${s.id}')">인증 코드 발급 / 재발급</button><div id="bookingCodeResult" style="display:none;margin-top:10px"><label>새 인증 코드<input id="bookingCodeValue" readonly autocomplete="off"></label><button type="button" class="secondary" onclick="copyStudentBookingCode()">코드 복사</button></div></div>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('학생 이름을 입력해 주세요.');return updateFromModal('students',id,{name,school:String(d.get('school')||'').trim()||null,grade:String(d.get('grade')||'')})});checkStudentBookingCodeStatus(id)}
+function editStudent(id){const s=students.find(x=>x.id===id);if(!s)return;const grades=['중1','중2','중3','고1','고2','고3'];if(s.grade&&!grades.includes(s.grade))grades.push(s.grade);const gradeOptions=grades.map(g=>`<option value="${esc(g)}" ${s.grade===g?'selected':''}>${esc(g)}</option>`).join('');openEditModal('학생 정보 수정',`<label class="wide">학생 이름<input name="name" required maxlength="80" value="${esc(s.name)}"></label><label class="wide">학교<input name="school" maxlength="100" value="${esc(s.school)}"></label><label>학년<select name="grade">${gradeOptions}</select></label>`,async d=>{const name=String(d.get('name')||'').trim();if(!name)throw Error('학생 이름을 입력해 주세요.');return updateFromModal('students',id,{name,school:String(d.get('school')||'').trim()||null,grade:String(d.get('grade')||'')})})}
+
+/* 학습 보완 관리: 예약 현황 / 미예약 학생 / 인증 코드 / 예약 시간 설정 */
+const bookingAdmin={tab:'reservations',date:localDate(),rows:[],tasks:[],codes:[],slots:[],overrides:[],studentQuery:''};
+function bookingManagePage(){
+ const tabs=[['reservations','예약 현황'],['pending','미예약 학생'],['codes','인증 코드'],['slots','예약 시간 설정']];
+ return `<h1>학습 보완 관리</h1><p class="muted">숙제 보강과 백지TEST 재시험을 함께 관리합니다. 정규 수업 시간 예약은 학생에게 공지하고 선생님이 확인 후 취소할 수 있습니다.</p>
+ <div class="record-tabs">${tabs.map(([id,label])=>`<button class="secondary ${bookingAdmin.tab===id?'active':''}" onclick="bookingTab('${id}')">${label}</button>`).join('')}</div>
+ <div id="bookingAdminBody"><p class="muted">조회 중...</p></div>`+(setTimeout(refreshBookingAdmin,0),'');
+}
+function bookingTab(tab){bookingAdmin.tab=tab;render()}
+function bookingAdminMsg(msg,error=false){const el=$('bookingAdminMsg');if(el){el.className=error?'error':'success';el.textContent=msg}}
+function bookingStudent(id){const st=students.find(s=>s.id===id);return st?`${esc(st.name)} · ${esc(st.school||'학교 미입력')}`:'학생 정보 없음'}
+function bookingTaskLabel(t){return (t.kind==='homework'?'숙제 보강':'백지TEST 재시험')+' · '+t.title+' ('+t.source_date+')'}
+async function refreshBookingAdmin(){
+ const el=$('bookingAdminBody');if(!el)return;
+ el.innerHTML='<p class="muted">조회 중...</p>';
+ try{
+  if(bookingAdmin.tab==='codes'){renderBookingCodes();return}
+  if(bookingAdmin.tab==='slots'){await loadBookingSlots();renderBookingSlots();return}
+  const [a,b]=await Promise.all([
+   client.from('learning_bookings').select('id,student_id,book_date,book_time,task_ids,status,created_at').order('book_date',{ascending:true}).order('book_time',{ascending:true}).limit(2000),
+   client.from('learning_tasks').select('id,student_id,kind,title,details,source_date,due_date,status').order('source_date',{ascending:false}).limit(3000)
+  ]);
+  if(a.error)throw a.error;if(b.error)throw b.error;
+  bookingAdmin.rows=a.data||[];bookingAdmin.tasks=b.data||[];
+  if(bookingAdmin.tab==='reservations')renderBookingReservations();else renderBookingPending();
+ }catch(e){el.innerHTML=`<p class="error">조회 실패: ${esc(e.message)}</p><p class="muted">Supabase 예약 테이블 및 관리자 권한을 확인해 주세요.</p>`}
+}
+function renderBookingReservations(){
+ const el=$('bookingAdminBody'),d=bookingAdmin.date;
+ const rows=bookingAdmin.rows.filter(b=>b.book_date===d).sort((a,b)=>a.book_time.localeCompare(b.book_time));
+ const tasksById=new Map(bookingAdmin.tasks.map(t=>[t.id,t]));
+ const groups=[...new Set(rows.map(b=>b.book_time.slice(0,5)))];
+ el.innerHTML=`<section class="panel"><h2>날짜별 예약 현황</h2><div class="fields"><label>예약 날짜<input type="date" value="${esc(d)}" onchange="bookingAdmin.date=this.value;renderBookingReservations()"></label></div><p class="muted">전체 ${rows.length}건 · 예약 ${rows.filter(b=>b.status==='booked').length}건 · 참석 ${rows.filter(b=>b.status==='attended').length}건</p></section>
+ ${groups.map(time=>`<section class="panel"><h2>${esc(time)} · ${rows.filter(b=>b.book_time.slice(0,5)===time).length}명</h2><div class="tablewrap"><table><thead><tr><th>학생</th><th>보완 항목</th><th>예약 상태</th><th>관리</th></tr></thead><tbody>${rows.filter(b=>b.book_time.slice(0,5)===time).map(b=>`<tr><td data-label="학생">${bookingStudent(b.student_id)}</td><td data-label="항목">${(b.task_ids||[]).map(id=>{const t=tasksById.get(id);return t?esc(bookingTaskLabel(t))+' · '+esc(t.status):'기록 없음'}).join('<br>')}</td><td data-label="상태">${esc({booked:'예약',attended:'참석',no_show:'미참석',cancelled:'취소'}[b.status]||b.status)}</td><td data-label="관리"><div class="actions" style="margin:0">${b.status==='booked'?`<button class="secondary" onclick="bookingChangeStatus('${b.id}','attended')">참석</button><button class="secondary" onclick="bookingChangeStatus('${b.id}','no_show')">미참석</button><button class="secondary" onclick="bookingChangeStatus('${b.id}','cancelled')">예약 취소</button>`:''}${b.status!=='booked'?`<button class="secondary" onclick="bookingChangeStatus('${b.id}','booked')">예약 복구</button>`:''}<button class="secondary" onclick="bookingCompleteTasks('${b.id}')">학습 완료 처리</button></div></td></tr>`).join('')}</tbody></table></div></section>`).join('')||'<section class="panel"><p class="muted">선택한 날짜에 예약 내역이 없습니다.</p></section>'}
+ <p id="bookingAdminMsg" role="status"></p>`;
+}
+async function bookingChangeStatus(id,status){
+ const row=bookingAdmin.rows.find(b=>b.id===id);if(!row)return;
+ if(!confirm(status==='cancelled'?'예약을 취소할까요? 미완료 학습은 유지됩니다.':`예약 상태를 ${status}로 변경할까요?`))return;
+ const r=await client.from('learning_bookings').update({status}).eq('id',id);
+ if(r.error){alert('변경 실패: '+r.error.message);return}
+ await refreshBookingAdmin();
+}
+async function bookingCompleteTasks(id){
+ const b=bookingAdmin.rows.find(x=>x.id===id);if(!b)return;
+ const candidates=bookingAdmin.tasks.filter(t=>(b.task_ids||[]).includes(t.id)&&t.status==='pending');
+ if(!candidates.length){alert('완료 처리할 미완료 항목이 없습니다.');return}
+ openEditModal('학습 보완 완료 확인',`<p class="wide muted">실제로 숙제 보강 또는 재시험을 마친 항목만 선택하세요. 예약 참석 여부와 별도로 처리됩니다.</p>${candidates.map(t=>`<label class="wide" style="display:flex;flex-direction:row;align-items:center"><input style="width:auto" type="checkbox" name="task" value="${esc(t.id)}"> ${esc(bookingTaskLabel(t))}</label>`).join('')}`,async form=>{
+  const ids=form.getAll('task');if(!ids.length)throw Error('완료한 항목을 선택해 주세요.');
+  const r=await client.from('learning_tasks').update({status:'completed'}).in('id',ids).eq('status','pending');if(r.error)throw r.error;
+  await refreshBookingAdmin();return true;
+ });
+}
+function renderBookingPending(){
+ const el=$('bookingAdminBody');
+ const active=bookingAdmin.tasks.filter(t=>t.status==='pending');
+ const reserved=new Set(bookingAdmin.rows.filter(b=>['booked','attended'].includes(b.status)).flatMap(b=>b.task_ids||[]));
+ const pending=active.filter(t=>!reserved.has(t.id));
+ const grouped=new Map();
+ for(const t of pending){if(!grouped.has(t.student_id))grouped.set(t.student_id,[]);grouped.get(t.student_id).push(t)}
+ el.innerHTML=`<section class="panel"><h2>예약하지 않은 학생 · ${grouped.size}명</h2><p class="muted">미완료 항목 중 현재 예약 또는 참석 기록이 연결되지 않은 항목입니다. 취소된 예약은 미예약으로 표시됩니다.</p>
+ <div class="tablewrap"><table><thead><tr><th>학생</th><th>미예약 항목</th><th>기한</th></tr></thead><tbody>${[...grouped].map(([sid,items])=>`<tr><td data-label="학생">${bookingStudent(sid)}</td><td data-label="항목">${items.map(t=>esc(bookingTaskLabel(t))).join('<br>')}</td><td data-label="기한">${items.map(t=>esc(t.due_date)).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="3">현재 미예약 학생이 없습니다.</td></tr>'}</tbody></table></div></section>`;
+}
+function renderBookingCodes(){
+ const el=$('bookingAdminBody');
+ const q=bookingAdmin.studentQuery.toLowerCase();
+ const matched=students.filter(s=>(s.name+' '+(s.school||'')).toLowerCase().includes(q));
+ el.innerHTML=`<section class="panel"><h2>학생 예약 인증 코드</h2><p class="muted">코드는 발급 또는 재발급할 때만 표시됩니다. 재발급하면 기존 코드가 무효화됩니다.</p><label>학생 검색<input id="bookingCodeSearch" value="${esc(bookingAdmin.studentQuery)}" placeholder="이름 또는 학교" oninput="bookingAdmin.studentQuery=this.value;renderBookingCodes()"></label>
+ <div class="tablewrap"><table><thead><tr><th>학생</th><th>발급 상태</th><th>관리</th></tr></thead><tbody>${matched.map(s=>`<tr><td data-label="학생">${bookingStudent(s.id)}</td><td data-label="상태"><span id="bookingCodeStatus-${s.id}">조회 전</span></td><td data-label="관리"><button class="secondary" onclick="openBookingCodeModal('${s.id}')">발급 / 재발급</button></td></tr>`).join('')||'<tr><td colspan="3">검색 결과가 없습니다.</td></tr>'}</tbody></table></div><div class="actions"><button class="secondary" onclick="loadBookingCodeStatuses()">발급 상태 조회</button></div><p id="bookingAdminMsg"></p></section>`;
+}
+async function loadBookingCodeStatuses(){
+ const q=bookingAdmin.studentQuery.toLowerCase();
+ const matched=students.filter(s=>(s.name+' '+(s.school||'')).toLowerCase().includes(q));
+ for(const s of matched){
+  const el=$('bookingCodeStatus-'+s.id);if(!el)continue;
+  const r=await client.rpc('admin_booking_code_status',{p_student_id:s.id});
+  el.textContent=r.error?'조회 불가':r.data?'발급 완료':'미발급';
+ }
+}
+function openBookingCodeModal(id){
+ const s=students.find(x=>x.id===id);if(!s)return;
+ openEditModal(s.name+' · 예약 인증 코드',`<div class="wide"><p class="muted">기존 코드는 재발급 시 무효화됩니다. 코드는 생성 직후 한 번만 표시됩니다.</p><div id="bookingCodeStatus">발급 상태 확인 중...</div><div class="actions"><button type="button" class="secondary" id="bookingCodeIssue" onclick="issueStudentBookingCode('${id}')">인증 코드 발급 / 재발급</button></div><div id="bookingCodeResult" style="display:none"><label>새 인증 코드<input id="bookingCodeValue" readonly></label><button type="button" class="secondary" onclick="copyStudentBookingCode()">코드 복사</button></div></div>`,async()=>true);
+ const save=$('editSave');if(save)save.style.display='none';
+ checkStudentBookingCodeStatus(id);
+}
+async function loadBookingSlots(){
+ const [a,b]=await Promise.all([client.from('booking_weekly_slots').select('id,weekday,slot_time,capacity').order('weekday').order('slot_time'),client.from('booking_slot_overrides').select('id,slot_date,slot_time,capacity').gte('slot_date',localDate()).order('slot_date').limit(500)]);
+ if(a.error)throw a.error;if(b.error)throw b.error;
+ bookingAdmin.slots=a.data||[];bookingAdmin.overrides=b.data||[];
+}
+function renderBookingSlots(){
+ const days=['일','월','화','수','목','금','토'];
+ $('bookingAdminBody').innerHTML=`<section class="panel"><h2>매주 반복 예약 시간</h2><form onsubmit="bookingAddSlot(event)"><div class="fields"><label>요일<select name="weekday">${days.map((d,i)=>`<option value="${i}">${d}요일</option>`).join('')}</select></label><label>시작 시간<input type="time" name="slot_time" required></label><label>정원<input type="number" name="capacity" min="1" max="30" value="5" required></label></div><div class="actions"><button class="primary">예약 시간 추가 / 정원 수정</button></div></form>
+ <div class="tablewrap"><table><thead><tr><th>요일</th><th>시간</th><th>정원</th><th>관리</th></tr></thead><tbody>${bookingAdmin.slots.map(x=>`<tr><td data-label="요일">${days[x.weekday]}</td><td data-label="시간">${esc(x.slot_time.slice(0,5))}</td><td data-label="정원">${x.capacity}명</td><td data-label="관리"><button class="secondary" onclick="bookingDeleteSlot('${x.id}')">삭제</button></td></tr>`).join('')||'<tr><td colspan="4">등록된 반복 예약 시간이 없습니다.</td></tr>'}</tbody></table></div></section>
+ <section class="panel"><h2>특정 날짜 예약 정원 변경</h2><p class="muted">정원 0명으로 설정하면 해당 날짜·시간의 신규 예약을 막습니다. 기존 예약은 자동 취소되지 않습니다.</p><form onsubmit="bookingAddOverride(event)"><div class="fields"><label>날짜<input type="date" name="slot_date" min="${localDate()}" required></label><label>시간<input type="time" name="slot_time" required></label><label>정원<input type="number" name="capacity" min="0" max="30" value="0" required></label></div><div class="actions"><button class="primary">날짜별 정원 저장</button></div></form>
+ <div class="tablewrap"><table><thead><tr><th>날짜</th><th>시간</th><th>정원</th><th>관리</th></tr></thead><tbody>${bookingAdmin.overrides.map(x=>`<tr><td data-label="날짜">${esc(x.slot_date)}</td><td data-label="시간">${esc(x.slot_time.slice(0,5))}</td><td data-label="정원">${x.capacity}명</td><td data-label="관리"><button class="secondary" onclick="bookingDeleteOverride('${x.id}')">삭제</button></td></tr>`).join('')||'<tr><td colspan="4">날짜별 변경 사항이 없습니다.</td></tr>'}</tbody></table></div></section><p id="bookingAdminMsg"></p>`;
+}
+async function bookingAddSlot(e){
+ e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ const r=await client.from('booking_weekly_slots').upsert({weekday:Number(d.weekday),slot_time:d.slot_time,capacity:Number(d.capacity)},{onConflict:'weekday,slot_time'});
+ if(r.error){alert('저장 실패: '+r.error.message);return}await refreshBookingAdmin();
+}
+async function bookingDeleteSlot(id){
+ if(!confirm('반복 예약 시간을 삭제할까요? 기존 예약은 유지됩니다.'))return;
+ const r=await client.from('booking_weekly_slots').delete().eq('id',id);
+ if(r.error){alert(r.error.message);return}await refreshBookingAdmin();
+}
+async function bookingAddOverride(e){
+ e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ const r=await client.from('booking_slot_overrides').upsert({slot_date:d.slot_date,slot_time:d.slot_time,capacity:Number(d.capacity)},{onConflict:'slot_date,slot_time'});
+ if(r.error){alert('저장 실패: '+r.error.message);return}await refreshBookingAdmin();
+}
+async function bookingDeleteOverride(id){
+ if(!confirm('날짜별 정원 변경을 삭제할까요?'))return;
+ const r=await client.from('booking_slot_overrides').delete().eq('id',id);
+ if(r.error){alert(r.error.message);return}await refreshBookingAdmin();
+}
 async function checkStudentBookingCodeStatus(id){
  const el=$('bookingCodeStatus');if(!el)return;
  try{const {data,error}=await client.rpc('admin_booking_code_status',{p_student_id:id});if(error)throw error;
