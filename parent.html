@@ -8,7 +8,24 @@ function clean(n){return n===null||n===undefined||n===''?null:Number.isFinite(Nu
 function renderReport(){const box=$('report');box.replaceChildren();const r=(data.reports||[]).find(x=>x.month===$('reportMonth').value);if(!r){add(box,'p','발행된 리포트가 없습니다.','empty');return}const s=r.snapshot||{};for(const [label,val] of [['평가 점수',s.score==null?'—':s.score+'점'],['숙제 이행률',s.homework_pct==null?'—':s.homework_pct+'%'],['사용 교재',s.materials],['학습 진도',s.progress],['평가 범위',s.evaluation_range],['단원별 이해도',s.understanding],['복습 포인트',s.review_points],['학습 안내 및 총평',s.notice]]){if(val===null||val===undefined||val==='')continue;add(box,'h3',label);add(box,'div',String(val),'reporttext')}if(s.kind==='mock'&&s.mock_rows?.length){add(box,'h3','적중모의고사 회차별 결과');for(const x of s.mock_rows){const item=add(box,'div',null,'item between');add(item,'span',x.round+'회');add(item,'span',x.score==null?'미응시':x.score+'점','tag')}}}
 async function renderDaily(c){const box=$('daily');try{const r=await c.rpc('piltop_parent_daily_view',{p_token:token});if(r.error)throw r.error;box.replaceChildren();if(!r.data?.length){add(box,'p','아직 발행된 일일 리포트가 없습니다.','empty');return}for(const d of r.data){const card=add(box,'article',null,'item lesson');add(card,'h3',d.lesson_date+' 수업');add(card,'p',`출결: ${({present:'출석',late:'지각',absent:'결석',makeup:'보강'}[d.attendance]||'미입력')} · 숙제: ${d.homework_grade||'미평가'}`,'sub');for(const [name,value] of [['수업 내용',d.lesson_content],['학습 진도',d.progress_text],['다음 숙제',d.next_homework],['공통 피드백',d.common_feedback],['개별 피드백',d.feedback]]){if(!value)continue;add(card,'h4',name);add(card,'p',value)}}}catch(e){box.replaceChildren();add(box,'p','일일 리포트를 불러오지 못했습니다.','empty')}}
 
- function bookingDateText(d,t){return d+(t?' · '+String(t).slice(0,5):'')}
+ async function applyParentMenuSettings(c){
+ const {data:settings,error}=await c.rpc('piltop_parent_menu_view',{p_token:token});
+ if(error)throw error;
+ if(!settings)throw Error('학부모 메뉴 설정을 조회할 수 없습니다.');
+ const visible=[];
+ for(const b of document.querySelectorAll('[data-tab]')){
+  const enabled=settings[b.dataset.tab]===true;
+  b.hidden=!enabled;b.style.display=enabled?'':'none';
+  const pane=$(b.dataset.tab+'Pane');if(pane&&!enabled)pane.hidden=true;
+  if(enabled)visible.push(b.dataset.tab);
+ }
+ $('attCard').hidden=!settings.attendance;$('hwCard').hidden=!settings.homework;
+ if(!settings.attendance)$('attCard').style.display='none';
+ if(!settings.homework)$('hwCard').style.display='none';
+ if(!settings.attendance&&!settings.homework)$('attCard').parentElement.style.display='none';
+ return {visible,settings};
+}
+function bookingDateText(d,t){return d+(t?' · '+String(t).slice(0,5):'')}
  async function renderLearning(c){
   const box=$('learningBody');box.replaceChildren();add(box,'p','학습 보완 현황을 확인하는 중입니다.','muted');
   try{
@@ -59,5 +76,8 @@ async function renderDaily(c){const box=$('daily');try{const r=await c.rpc('pilt
    add(box,'p','예약 여부와 실제 학습 완료 여부는 다릅니다. 출석 및 완료 상태는 학원 확인 후 반영됩니다.','sub');
   }catch(e){box.replaceChildren();add(box,'p','학습 보완 현황을 불러올 수 없습니다. 학원에 문의해 주세요.','empty');console.error('learning view:',e)}
  }
-(async()=>{try{if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url||'')||!key?.startsWith('sb_publishable_')||!token)throw Error('링크 정보가 올바르지 않습니다.');const c=window.supabase.createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});const [main,extra]=await Promise.all([c.rpc('piltop_parent_view',{p_token:token}),c.rpc('piltop_parent_extras',{p_token:token})]);if(main.error)throw main.error;if(!main.data)throw Error('유효하지 않거나 폐기된 링크입니다.');if(extra.error)throw extra.error;data=main.data;extras=extra.data||extras;const st=data.student||{};$('student').textContent=[st.name,st.school,st.grade].filter(Boolean).join(' · ');fillSelect('attMonth',monthList(data.records||[]));fillSelect('hwMonth',monthList(data.records||[]));fillSelect('reportMonth',(data.reports||[]).map(r=>r.month));$('attMonth').onchange=renderAttendance;$('hwMonth').onchange=renderHomework;$('reportMonth').onchange=renderReport;const lastConfirmed=(extras.confirmed_months||[]).filter(m=>m<currentMonth).sort().at(-1);if(lastConfirmed)$('attMonth').value=lastConfirmed;const attRows=(data.records||[]).filter(r=>String(r.date).startsWith(lastConfirmed||'' )&&['present','late','absent'].includes(r.attendance));$('attValue').textContent=lastConfirmed&&attRows.length?Math.round(attRows.filter(r=>r.attendance!=='absent').length/attRows.length*100)+'%':'집계 중';const hwRows=(data.records||[]).filter(r=>String(r.date).startsWith(currentMonth)&&Object.hasOwn(grade,r.homework));$('hwValue').textContent=hwRows.length?(hwRows.reduce((a,r)=>a+grade[r.homework],0)/hwRows.length).toFixed(1)+'%':'—';renderAttendance();renderHomework();renderTrend();renderReport();$('app').hidden=false;$('status').textContent='';tab('attendance');renderDaily(c);renderLearning(c);$('learningRefresh').onclick=()=>renderLearning(c)}catch(e){$('status').textContent='조회할 수 없습니다: '+e.message}})();
+(async()=>{try{if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url||'')||!key?.startsWith('sb_publishable_')||!token)throw Error('링크 정보가 올바르지 않습니다.');const c=window.supabase.createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});const [main,extra]=await Promise.all([c.rpc('piltop_parent_view',{p_token:token}),c.rpc('piltop_parent_extras',{p_token:token})]);if(main.error)throw main.error;if(!main.data)throw Error('유효하지 않거나 폐기된 링크입니다.');if(extra.error)throw extra.error;data=main.data;extras=extra.data||extras;const st=data.student||{};$('student').textContent=[st.name,st.school,st.grade].filter(Boolean).join(' · ');fillSelect('attMonth',monthList(data.records||[]));fillSelect('hwMonth',monthList(data.records||[]));fillSelect('reportMonth',(data.reports||[]).map(r=>r.month));$('attMonth').onchange=renderAttendance;$('hwMonth').onchange=renderHomework;$('reportMonth').onchange=renderReport;const lastConfirmed=(extras.confirmed_months||[]).filter(m=>m<currentMonth).sort().at(-1);if(lastConfirmed)$('attMonth').value=lastConfirmed;const attRows=(data.records||[]).filter(r=>String(r.date).startsWith(lastConfirmed||'' )&&['present','late','absent'].includes(r.attendance));$('attValue').textContent=lastConfirmed&&attRows.length?Math.round(attRows.filter(r=>r.attendance!=='absent').length/attRows.length*100)+'%':'집계 중';const hwRows=(data.records||[]).filter(r=>String(r.date).startsWith(currentMonth)&&Object.hasOwn(grade,r.homework));$('hwValue').textContent=hwRows.length?(hwRows.reduce((a,r)=>a+grade[r.homework],0)/hwRows.length).toFixed(1)+'%':'—';renderAttendance();renderHomework();renderTrend();renderReport();$('app').hidden=false;$('status').textContent='';const menu=await applyParentMenuSettings(c);tab(menu.visible[0]||'attendance');
+if(menu.settings.daily)renderDaily(c);
+if(menu.settings.learning)renderLearning(c);
+$('learningRefresh').onclick=()=>renderLearning(c)}catch(e){$('status').textContent='조회할 수 없습니다: '+e.message}})();
 </script></body></html>
