@@ -1151,7 +1151,7 @@ function drCanvas(student){
  // 제목에서만 시스템 한글 고딕을 사용하여 Paperlogy의 특정 자형 겹침을 피합니다.
  // 글자별 그리기를 없애 자연스러운 자간으로 복원합니다.
  g.fillStyle='#fff';
- g.font='700 42px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+ g.font='500 42px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
  g.fillText('오늘의 학습 리포트',55,y);
  y+=46;
  label(`${dailyReportState.date}  ·  ${classDisplayName(classes.find(x=>x.id===dailyReportState.classId),dailyReportState.date)}`,55,y,21,'#a8b9cc');y+=28;
