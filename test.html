@@ -848,7 +848,7 @@ function rePreview(){if(reportEditState.mode==='mock')return rePreviewMock();
 }
 
 /* 일일 리포트 1단계: 반 공통 입력 + 학생별 특이사항 + 기존 기록 연동 + PNG */
-const dailyReportState={classId:'',date:localDate(),lessonId:null,feedback:{},records:{},history:{},tests:{},details:{},entryMode:'common',loaded:false};
+const dailyReportState={classId:'',date:localDate(),lessonId:null,feedback:{},records:{},history:{},tests:{},details:{},bookingTasks:{},bookingRows:[],entryMode:'common',loaded:false};
 function dailyReportPage(){return `<h1>일일 리포트</h1><p class="muted">반 공통 내용은 한 번만 작성하고, 특이사항이 있는 학생만 개별 피드백을 작성해 주세요.</p><section class="panel"><div class="record-toolbar"><label>수업 날짜<input id="drDate" type="date" value="${esc(dailyReportState.date)}" onchange="updateDateClassSelect('drDate','drClass')"></label><label>반 선택<select id="drClass"><option value="">반 선택</option>${availableClasses(dailyReportState.date).map(c=>`<option value="${esc(c.id)}" ${c.id===dailyReportState.classId?'selected':''}>${esc(classDisplayName(c,dailyReportState.date))}</option>`).join('')}</select></label><button class="primary" onclick="drLoad()">수업 불러오기</button></div></section><div id="drBody"><p class="notice">날짜와 반을 선택한 후 수업 불러오기를 눌러 주세요. 정규 분기는 과정별 반, 내신대비기간과 미등록 기간은 실제 학년별로 표시됩니다. 기존 출결·숙제 기록은 읽기만 합니다.</p></div>`}
 function drMsg(t,bad=false){const e=$('drMsg');if(e){e.className=bad?'error':'success';e.textContent=t}}
 async function drLoad(){
@@ -871,11 +871,21 @@ async function drLoad(){
  dailyReportState.records=Object.fromEntries(Object.entries(groupedDailyRecords).filter(([,rows])=>rows.length===1).map(([sid,rows])=>[sid,rows[0]]));
  dailyReportState.history={};for(const r of h.data||[])(dailyReportState.history[r.student_id]??=[]).push(r);
  dailyReportState.tests={};for(const r of t.data||[])(dailyReportState.tests[r.student_id]??=[]).push(r);
+ // 학습 보완 예약 상태: 예약 테이블이 설치되지 않은 환경에서는 기본 안내만 표시합니다.
+ dailyReportState.bookingTasks={};dailyReportState.bookingRows=[];
+ if(ids.length){
+  const taskResult=await client.from('learning_tasks').select('id,student_id,kind,source_date,status').in('student_id',ids).lte('source_date',date).eq('status','pending').limit(1000);
+  if(!taskResult.error){
+   for(const task of taskResult.data||[])(dailyReportState.bookingTasks[task.student_id]??=[]).push(task);
+   const taskIds=(taskResult.data||[]).map(x=>x.id);
+   if(taskIds.length){const bookings=await client.from('learning_bookings').select('student_id,task_ids,book_date,book_time,status').in('student_id',ids).in('status',['booked','attended']).gte('book_date',date).limit(1000);if(!bookings.error)dailyReportState.bookingRows=bookings.data||[];}
+  }
+ }
  dailyReportState.details={};
  if(lesson&&ids.length){const det=await client.from('daily_student_lesson_details').select('student_id,progress_text,next_homework').eq('lesson_id',lesson.id).in('student_id',ids);if(det.error)throw det.error;dailyReportState.details=Object.fromEntries((det.data||[]).map(v=>[v.student_id,v]));}
  dailyReportState.loaded=true;dailyReportState.memberIds=ids;
  const conflictNotice=duplicateDailyRecords.length?`<section class="panel"><p class="error">같은 날짜에 출결 기록이 중복된 학생 ${duplicateDailyRecords.length}명: ${esc(duplicateDailyRecords.map(([sid])=>members.find(m=>m.id===sid)?.name||sid).join(', '))}. 학습 기록에서 중복을 정리한 뒤 다시 불러와 주세요. 해당 학생의 출결·숙제는 임의로 선택하지 않으며 학부모 공개도 차단됩니다.</p></section>`:'';
- $('drBody').innerHTML=`${conflictNotice}<section class="panel"><h2>수업 진도·숙제 입력 방식</h2><p class="record-help">공통 내용과 학생별 내용을 함께 작성할 수 있습니다. 개별 내용을 입력하면 리포트에서 공통 내용 바로 아래에 이어 표시됩니다.</p><label>입력 방식<select id="drMode" onchange="drSetMode(this.value)"><option value="common">공통 + 필요한 학생만 개별 추가</option><option value="individual">학생별 개별 입력칸 모두 펼치기</option></select></label><div class="actions"><button class="secondary" type="button" onclick="drLoadPrevious()">지난 수업 내용 불러오기</button></div><p id="drPreviousMsg" class="record-help">지난 수업 내용은 확인 후 선택적으로 적용됩니다. 기존 기록을 자동으로 덮어쓰지 않습니다.</p></section><section class="panel"><h2>반 공통 수업 내용</h2><p class="record-help">공통 진도·숙제를 기본값으로 사용합니다. 기존 출결·숙제 기록은 변경하지 않습니다.</p><div class="fields"><label>수업 진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label><label>추가 수업 내용 (선택)<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백 (선택)<textarea id="drCommon" rows="2">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 진도·숙제</h2><div id="drDetails"></div></section><section class="panel"><h2>학생별 피드백 · 백지TEST</h2><p class="record-help">백지TEST는 실시한 날에만 PASS/FAIL을 선택하세요. 미실시는 기존 결과를 새로 추가하지 않습니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id],test=(dailyReportState.tests[x.id]||[]).find(z=>z.test_date===date);return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미검사')}</div></div><label>백지TEST<select data-dr-test="${esc(x.id)}"><option value="">미실시</option><option value="PASS" ${test?.result==='PASS'?'selected':''}>PASS</option><option value="FAIL" ${test?.result==='FAIL'?'selected':''}>FAIL</option></select></label><label>개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" onclick="drPreview('${esc(x.id)}')">미리보기</button><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p></section>`;
+ $('drBody').innerHTML=`${conflictNotice}<section class="panel"><h2>수업 진도·숙제 입력 방식</h2><p class="record-help">공통 내용과 학생별 내용을 함께 작성할 수 있습니다. 개별 내용을 입력하면 리포트에서 공통 내용 바로 아래에 이어 표시됩니다.</p><label>입력 방식<select id="drMode" onchange="drSetMode(this.value)"><option value="common">공통 + 필요한 학생만 개별 추가</option><option value="individual">학생별 개별 입력칸 모두 펼치기</option></select></label><div class="actions"><button class="secondary" type="button" onclick="drLoadPrevious()">지난 수업 내용 불러오기</button></div><p id="drPreviousMsg" class="record-help">지난 수업 내용은 확인 후 선택적으로 적용됩니다. 기존 기록을 자동으로 덮어쓰지 않습니다.</p></section><section class="panel"><h2>반 공통 수업 내용</h2><p class="record-help">공통 진도·숙제를 기본값으로 사용합니다. 기존 출결·숙제 기록은 변경하지 않습니다.</p><div class="fields"><label>수업 진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label><label>추가 수업 내용 (선택)<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백 (선택)<textarea id="drCommon" rows="2">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 진도·숙제</h2><div id="drDetails"></div></section><section class="panel"><h2>학생별 피드백 · 백지TEST</h2><p class="record-help">백지TEST는 실시한 날에만 PASS/FAIL을 선택하세요. 미실시는 기존 결과를 새로 추가하지 않습니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id],test=(dailyReportState.tests[x.id]||[]).find(z=>z.test_date===date);return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미검사')}</div><div class="muted" style="color:#f2d18c">${drBookingNotices(x).map(n=>`${esc(n.label)} ${esc(n.status)}`).join(' · ')}</div></div><label>백지TEST<select data-dr-test="${esc(x.id)}"><option value="">미실시</option><option value="PASS" ${test?.result==='PASS'?'selected':''}>PASS</option><option value="FAIL" ${test?.result==='FAIL'?'selected':''}>FAIL</option></select></label><label>개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" onclick="drPreview('${esc(x.id)}')">미리보기</button><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p></section>`;
  drSetMode(dailyReportState.entryMode);
  }catch(e){$('drBody').innerHTML=`<section class="panel"><p class="error">조회 실패: ${esc(e.message)}. 백지TEST SQL 적용 및 접근 권한을 확인해 주세요.</p></section>`}
 }
@@ -931,6 +941,18 @@ async function drSave(){
  }catch(e){drMsg('저장 실패: '+e.message,true);return false}
 }
 function drWrap(ctx,str,x,y,maxWidth,lineHeight){for(const paragraph of String(str||'—').split('\n')){let line='';for(const ch of paragraph){if(ctx.measureText(line+ch).width>maxWidth&&line){ctx.fillText(line,x,y);y+=lineHeight;line=''}line+=ch}ctx.fillText(line||' ',x,y);y+=lineHeight}return y}
+function drBookingNotices(student){
+ const sid=student.id,rec=dailyReportState.records[sid]||{};
+ const currentTest=(dailyReportState.tests[sid]||[]).find(t=>t.test_date===dailyReportState.date);
+ const candidates=[];
+ if(['B','C','D','E','F'].includes(rec.homework_grade))candidates.push({kind:'homework',date:dailyReportState.date,label:'숙제 보강'});
+ if(currentTest?.result==='FAIL')candidates.push({kind:'test',date:dailyReportState.date,label:'백지TEST 재시험'});
+ return candidates.map(c=>{
+  const task=(dailyReportState.bookingTasks[sid]||[]).find(t=>t.kind===c.kind&&t.source_date===c.date);
+  const booking=task?dailyReportState.bookingRows.find(b=>b.student_id===sid&&['booked','attended'].includes(b.status)&&Array.isArray(b.task_ids)&&b.task_ids.includes(task.id)):null;
+  return {...c,status:booking?'예약 완료':'예약 필요',when:booking?`${booking.book_date} ${String(booking.book_time).slice(0,5)}`:''};
+ });
+}
 function drCanvas(student){
  const W=900,rec=dailyReportState.records[student.id]||{};
  const history=(dailyReportState.history[student.id]||[]).filter(r=>Object.prototype.hasOwnProperty.call(homeworkValues,r.homework_grade)).slice(0,5).reverse();
@@ -1000,6 +1022,12 @@ function drCanvas(student){
  // Keep shared and individual feedback intact; omit the section only when both are empty.
  const feedback=[common,individual].filter(Boolean).join('\n');
  if(feedback)textCard('개별 학습 피드백',[['선생님 피드백',feedback]]);
+ const bookingNotices=drBookingNotices(student);
+ if(bookingNotices.length){
+  const items=bookingNotices.map(n=>[n.label,`${n.status}${n.when?' · '+n.when:''}\n미완료 부분을 보완하고 선생님 확인을 받아야 학습 완료로 처리됩니다.`]);
+  textCard('학습 보완 안내',items);
+ }
+
  g.textAlign='right';label('PILTOP MATH  ·  제대로 배우는 깊은 수학',842,y+9,17,'#8295ab');g.textAlign='left';
  const finalH=Math.max(650,Math.ceil(y+40));const output=document.createElement('canvas');output.width=W;output.height=finalH;
  const og=output.getContext('2d');og.fillStyle='#0d131d';og.fillRect(0,0,W,finalH);og.drawImage(c,0,0);return output;
