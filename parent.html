@@ -29,13 +29,9 @@ body{background:radial-gradient(ellipse at 45% -12%,#203148 0%,#101a29 46%,#0b12
 @media(max-width:540px){.hero{padding-top:5px}#app>.panel:first-child{margin-top:10px}.tabs{gap:7px}}
 </style>
 
-<style id="piltop-atoz-black-preview">
-@font-face{font-family:'AtoZ';src:url('./fonts/AtoZ-4Regular.otf') format('opentype');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'AtoZ';src:url('./fonts/AtoZ-5Medium.otf') format('opentype');font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:'AtoZ';src:url('./fonts/AtoZ-6SemiBold.otf') format('opentype');font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:'AtoZ';src:url('./fonts/AtoZ-7Bold.otf') format('opentype');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'AtoZ';src:url('./fonts/AtoZ-8ExtraBold.otf') format('opentype');font-weight:800;font-style:normal;font-display:swap}
-html,body,button,input,select,textarea,option,table,th,td,svg text{font-family:'AtoZ','Malgun Gothic',sans-serif!important}
+<style id="piltop-dunggeunmo-black-preview">
+@font-face{font-family:'DungGeunMo';src:url('./fonts/DungGeunMo.otf') format('opentype');font-weight:400 900;font-style:normal;font-display:swap}
+html,body,button,input,select,textarea,option,table,th,td,svg text{font-family:'DungGeunMo','Malgun Gothic',sans-serif!important}
 :root{--pastel-blue:#A9C8FA;--pastel-lilac:#D9BDF2;--pastel-mint:#A7E0CC;--pastel-peach:#F0C49D}
 body{background:#090A0D;color:#F3F4F7}
 .brand{color:#AFC5FF}.sub,.muted,.empty,.loading{color:#A7AAB5}
@@ -62,7 +58,49 @@ body{background:#090A0D;color:#F3F4F7}
 .tag.att-absent{background:#4B2E36;color:#F3B9C4}.tag.att-makeup{background:#273B55;color:#A9C8FA}
 .tag.att-unknown{background:#30333B;color:#B6BBC5}
 .linklike{color:var(--pastel-blue)}.lesson h4{color:var(--pastel-blue)}
-</style></head><body><main><div class="hero"><div class="brand">✦ PILTOP MATH</div><h1>학습 현황</h1><div id="status" class="loading">학습 정보를 불러오는 중입니다.</div></div><div id="app" hidden><section class="panel"><div class="sub">학생 학습 포털</div><h2 id="student" style="font-size:23px;margin:6px 0"></h2><div class="sub">학생별 학습 기록과 발행된 리포트를 확인할 수 있습니다.</div></section><div class="grid"><button class="stat click" id="attCard"><span class="muted">출결 현황 ↗</span><b id="attValue">집계 중</b><span class="small muted" id="attCaption">완료된 월 조회</span></button><button class="stat click" id="hwCard"><span class="muted">숙제 이행률 ↗</span><b id="hwValue">—</b><span class="small muted">날짜별 기록 확인</span></button></div><nav class="tabs" id="tabs" aria-label="학습 정보"><button data-tab="attendance">출결</button><button data-tab="homework">숙제</button><button data-tab="scores">성적</button><button data-tab="monthly">월간 리포트</button><button data-tab="daily">일일 리포트</button><button data-tab="learning">학습 보완</button></nav><section class="panel pane" id="attendancePane"><div class="controls"><h2>월별 출결</h2><select id="attMonth" aria-label="출결 조회 월"></select></div><div id="attBody"></div></section><section class="panel pane" id="homeworkPane"><div class="controls"><h2>숙제 상세</h2><select id="hwMonth" aria-label="숙제 조회 월"></select></div><div id="hwBody"></div></section><section class="panel pane" id="scoresPane"><h2>최근 시험 6회 성적 추이</h2><div id="trend"></div></section><section class="panel pane" id="monthlyPane"><div class="controls"><h2>발행된 월간 리포트</h2><select id="reportMonth" aria-label="리포트 월"></select></div><div id="report"></div></section><section class="panel pane" id="dailyPane"><h2>일일 학습 리포트</h2><div id="daily"></div></section><section class="panel pane" id="learningPane"><div class="between"><h2>학습 보완 현황</h2><button class="linklike" id="learningRefresh" type="button">새로고침 ↻</button></div><p class="sub">숙제 보강 및 백지TEST 재시험 예약 현황입니다. 학생이 예약한 일정은 새로고침하면 반영됩니다.</p><div id="learningBody" class="loading">학습 보완 현황을 불러오는 중입니다.</div></section></div></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
+</style>
+<style id="piltop-dunggeunmo-readability-v2">
+/* 학부모용 글자 크기 및 간격 조정. 기능/색상은 기존 시안 유지 */
+html{font-size:16px;-webkit-text-size-adjust:100%}
+body{font-size:16px;line-height:1.65;letter-spacing:0;word-break:keep-all}
+main{max-width:880px}
+.brand{font-size:15px;letter-spacing:1.2px}
+.hero h1{font-size:29px;line-height:1.35;letter-spacing:0}
+.sub,.muted,.empty,.loading{font-size:15px;line-height:1.7}
+.panel{padding:23px;margin:16px 0}
+.panel h2{font-size:20px;line-height:1.5;margin-bottom:14px}
+#student{font-size:25px!important;letter-spacing:0!important;line-height:1.5}
+.stat{padding:19px 16px;line-height:1.55}
+.stat .muted{font-size:16px}
+.stat b{font-size:30px;line-height:1.4;overflow-wrap:anywhere}
+.small{font-size:14px!important;line-height:1.6}
+.tabs{gap:8px;padding:12px 0}
+.tabs button,.btn,select{font-size:16px;line-height:1.4;padding:12px 15px;min-height:46px}
+.item{padding:16px 0;line-height:1.7}
+.note{font-size:15px;line-height:1.75;padding:13px}
+.tag{font-size:14px;line-height:1.4;padding:6px 10px}
+.reporttext{font-size:16px;line-height:1.95}
+.lesson h3{font-size:18px;line-height:1.5}
+.lesson h4{font-size:16px;line-height:1.55}
+.lesson p{font-size:16px;line-height:1.85}
+.linklike{font-size:16px;line-height:1.5}
+.controls{flex-wrap:wrap}
+.controls select{max-width:100%;min-width:125px}
+@media(max-width:540px){
+ main{padding:21px 14px 62px}
+ .hero h1{font-size:26px}
+ .panel{padding:18px;border-radius:16px}
+ .panel h2{font-size:19px}
+ #student{font-size:23px!important}
+ .grid{gap:10px}
+ .stat{padding:16px 12px}
+ .stat .muted{font-size:15px}
+ .stat b{font-size:26px}
+ .tabs button{font-size:16px;padding:11px 14px}
+ .between{align-items:flex-start;flex-wrap:wrap}
+}
+</style>
+</head><body><main><div class="hero"><div class="brand">✦ PILTOP MATH</div><h1>학습 현황</h1><div id="status" class="loading">학습 정보를 불러오는 중입니다.</div></div><div id="app" hidden><section class="panel"><div class="sub">학생 학습 포털</div><h2 id="student" style="font-size:23px;margin:6px 0"></h2><div class="sub">학생별 학습 기록과 발행된 리포트를 확인할 수 있습니다.</div></section><div class="grid"><button class="stat click" id="attCard"><span class="muted">출결 현황 ↗</span><b id="attValue">집계 중</b><span class="small muted" id="attCaption">완료된 월 조회</span></button><button class="stat click" id="hwCard"><span class="muted">숙제 이행률 ↗</span><b id="hwValue">—</b><span class="small muted">날짜별 기록 확인</span></button></div><nav class="tabs" id="tabs" aria-label="학습 정보"><button data-tab="attendance">출결</button><button data-tab="homework">숙제</button><button data-tab="scores">성적</button><button data-tab="monthly">월간 리포트</button><button data-tab="daily">일일 리포트</button><button data-tab="learning">학습 보완</button></nav><section class="panel pane" id="attendancePane"><div class="controls"><h2>월별 출결</h2><select id="attMonth" aria-label="출결 조회 월"></select></div><div id="attBody"></div></section><section class="panel pane" id="homeworkPane"><div class="controls"><h2>숙제 상세</h2><select id="hwMonth" aria-label="숙제 조회 월"></select></div><div id="hwBody"></div></section><section class="panel pane" id="scoresPane"><h2>최근 시험 6회 성적 추이</h2><div id="trend"></div></section><section class="panel pane" id="monthlyPane"><div class="controls"><h2>발행된 월간 리포트</h2><select id="reportMonth" aria-label="리포트 월"></select></div><div id="report"></div></section><section class="panel pane" id="dailyPane"><h2>일일 학습 리포트</h2><div id="daily"></div></section><section class="panel pane" id="learningPane"><div class="between"><h2>학습 보완 현황</h2><button class="linklike" id="learningRefresh" type="button">새로고침 ↻</button></div><p class="sub">숙제 보강 및 백지TEST 재시험 예약 현황입니다. 학생이 예약한 일정은 새로고침하면 반영됩니다.</p><div id="learningBody" class="loading">학습 보완 현황을 불러오는 중입니다.</div></section></div></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
 const $=id=>document.getElementById(id),param=new URLSearchParams(location.hash.slice(1)),url=param.get('url'),key=param.get('key'),token=param.get('token');/* Keep the private fragment in the URL so refresh/bookmarks continue working. */let data={},extras={records:[],confirmed_months:[]};const grade={A:100,B:70,C:50,D:30,E:10,F:0},today=new Date(),currentMonth=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0')].join('-');function el(tag,text,cls){const x=document.createElement(tag);if(cls)x.className=cls;x.textContent=text??'';return x}function add(p,t,v,c){const x=el(t,v,c);p.append(x);return x}function fmt(m){return m.slice(0,4)+'년 '+Number(m.slice(5))+'월'}function monthList(rows){return [...new Set([currentMonth,...rows.map(r=>String(r.date||'').slice(0,7)),...(extras.confirmed_months||[])])].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().reverse()}function fillSelect(id,months){const s=$(id);months.forEach(m=>{const o=add(s,'option',fmt(m));o.value=m})}function tab(name){document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==name+'Pane');document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name))}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));$('attCard').onclick=()=>tab('attendance');$('hwCard').onclick=()=>tab('homework');
 function renderAttendance(){const month=$('attMonth').value,box=$('attBody');box.replaceChildren();if(month>=currentMonth||!(extras.confirmed_months||[]).includes(month)){add(box,'h3','출결 집계 중');add(box,'p','출결 정리가 완료된 월부터 상세 내역이 공개됩니다.','muted');return}const rows=(data.records||[]).filter(r=>String(r.date).startsWith(month));const reg=rows.filter(r=>['present','late','absent'].includes(r.attendance));const makeup=rows.filter(r=>r.attendance==='makeup').length;add(box,'div',`정규수업 출석률 · ${reg.length?Math.round(reg.filter(r=>r.attendance!=='absent').length/reg.length*100)+'%':'—'}`,'note');if(makeup)add(box,'p',`보강 ${makeup}회`,'muted');if(!rows.length){add(box,'p','기록이 없습니다.','empty');return}for(const r of rows){const item=add(box,'div',null,'item between');add(item,'span',r.date);add(item,'span',({present:'출석',late:'지각',absent:'결석',makeup:'보강'}[r.attendance]||'미입력'),'tag att-'+({present:'present',late:'late',absent:'absent',makeup:'makeup'}[r.attendance]||'unknown'))}}
 function renderHomework(){const month=$('hwMonth').value,box=$('hwBody');box.replaceChildren();const rows=(data.records||[]).filter(r=>String(r.date).startsWith(month)&&Object.hasOwn(grade,r.homework));const graded=rows;const pct=graded.length?(graded.reduce((a,r)=>a+grade[r.homework],0)/graded.length).toFixed(1)+'%':'—';add(box,'div','숙제 이행률 · '+pct,'note');if(!rows.length){add(box,'p','등록된 숙제 기록이 없습니다.','empty');return}const notes=new Map((extras.records||[]).map(r=>[String(r.date),r.homework_missing_note]));for(const r of rows){const item=add(box,'div',null,'item');const top=add(item,'div',null,'between');add(top,'span',r.date);add(top,'span',r.homework,'tag');const note=notes.get(String(r.date));if(note&&['B','C','D','E','F'].includes(r.homework))add(item,'div','미완료 내용 · '+note,'note')}}
