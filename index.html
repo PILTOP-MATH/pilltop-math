@@ -3,7 +3,7 @@
 /* 모바일: 반·학생 목록을 가로로 잘리는 표 대신 카드로 표시 */
 @media(max-width:760px){
   .tablewrap{overflow-x:visible;min-width:0}
-  .tablewrap table{min-width:0;width:100%;display:block}
+  .tablewrap table{min-width:0;width:100%;display:block}a
   .tablewrap thead{display:none}
   .tablewrap tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   .tablewrap tbody tr{display:block;min-width:0;background:#141414;border:1px solid #383838;border-radius:12px;padding:10px 14px}
@@ -457,7 +457,7 @@ go=function(p){if(p==='scores'){page=p;render();loadScoreTests().then(()=>{if(pa
 
 
 /* 월간 통계: 읽기 전용. 기존 데이터 입력 기능은 변경하지 않습니다. */
-const statState={mode:'student',studentId:'',classId:'',month:localDate().slice(0,7),testId:'',loaded:false,busy:false,records:[],tests:[],scores:[],recentTests:[],recentScores:[]};
+const statState={mode:'student',studentId:'',classId:'',month:localDate().slice(0,7),testId:'',loaded:false,busy:false,records:[],tests:[],scores:[],recentTests:[],recentScores:[],mockRows:[]};
 function statMonths(month,n=6){const [y,m]=month.split('-').map(Number);return Array.from({length:n},(_,i)=>{const d=new Date(Date.UTC(y,m-n+i,1));return d.toISOString().slice(0,7)})}
 function statMonthEnd(month){const [y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,10)}
 function statMean(nums){return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null}
@@ -522,7 +522,7 @@ async function fetchStatistics(){
    }
    statState.recentTests=latest;statState.recentScores=recentScores;
   }
-  statState.tests=relevant;statState.records=records;statState.scores=scores;statState.loaded=true;
+  statState.mockRows=statState.mode==='student'?await mockForMonth(month,statState.studentId):[];statState.tests=relevant;statState.records=records;statState.scores=scores;statState.loaded=true;
   if(statState.mode==='student')renderStudentStatistics();else renderClassStatistics();
  }catch(e){el.innerHTML='';statNotice('통계 조회 실패: '+e.message)}
  finally{statState.busy=false}
@@ -568,6 +568,7 @@ function renderStudentStatistics(){
  const examScores=newest?statState.scores.filter(x=>x.test_id===newest.id):[];
  const own=examScores.find(x=>x.student_id===s.id);
  const avg=newest?(newest.academy_average??statMean(examScores.map(x=>Number(x.score)))):null;
+ const mockRows=statState.mockRows||[],mockMean=statMean(mockRows.map(r=>Number(r.score))),mockAvg=statMean(mockRows.map(r=>Number(r.grade_average)).filter(Number.isFinite));
  const trend=statState.recentTests.map(t=>{
   const entries=statState.recentScores.filter(r=>r.test_id===t.id);
   const mine=entries.find(r=>r.student_id===s.id);
@@ -576,7 +577,7 @@ function renderStudentStatistics(){
    student:mine?Number(mine.score)/maximum*100:null,
    average:t.academy_average!=null?Number(t.academy_average)/maximum*100:statMean(entries.map(r=>Number(r.score)/maximum*100))};
  });
- el.innerHTML=`<section class="panel"><h2>${esc(s.name)} 학생 <span class="muted">${esc(s.school||'학교 미입력')} · ${esc(s.grade||'학년 미입력')}</span></h2><div class="stat-cards">${statCard('기록 기준 출석률',regular.length?statFmt(present/regular.length*100,'%'):'—',`${present}/${regular.length}회 출석 · 보강 ${rows.filter(r=>r.attendance==='makeup').length}회`)}${statCard('숙제 평균',statFmt(hw,'%'),`검사한 ${rated.length}회만 반영 · 미검사 제외`)}${statCard('최근 시험 점수',own?statFmt(own.score,'점'):'—',newest?newest.test_name:'이번 달 시험 기록 없음')}${statCard('해당 시험 반 평균',statFmt(avg,'점'),newest?`${newest.max_score}점 만점`:'이번 달 시험 기록 없음')}</div><p class="record-help">출석률은 현재 저장된 정규 수업 기록만 기준으로 계산한 임시 수치입니다. 보강은 분모에서 제외하고 지각·결석은 출석으로 인정하지 않습니다. 정확한 출석률은 예정 수업일 연결 후 계산할 수 있습니다. 숙제 검사 안 함은 평균에서 제외되며 F(0%)와 다릅니다.</p></section><section class="panel"><h2>최근 응시 시험 6개 · 성적 추이</h2><p class="record-help">조회 월과 관계없이 실제 응시한 최신 시험 최대 6개를 날짜순으로 표시합니다. 시험 만점이 다르면 100점 기준 비율(%)로 환산하며, 각 시험의 반 평균과 비교합니다.</p>${statChart(trend,[{key:'student',name:'학생 점수',color:'#8cc7f2'},{key:'average',name:'해당 시험 반 평균',color:'#e7b27d'}],{labels:['학생 점수','반 평균']})}</section><section class="panel"><h2>선택 월 시험 기록</h2><div class="tablewrap"><table><thead><tr><th>날짜</th><th>시험명</th><th>개인 점수</th><th>반 평균</th><th>평균 대비</th></tr></thead><tbody>${monthly.map(t=>{const arr=statState.scores.filter(x=>x.test_id===t.id),mine=arr.find(x=>x.student_id===s.id),mean=t.academy_average??statMean(arr.map(x=>Number(x.score)));return `<tr><td data-label="날짜">${esc(t.test_date)}</td><td data-label="시험">${esc(t.test_name)}</td><td data-label="개인 점수">${mine?statFmt(mine.score,'점'):'—'}</td><td data-label="반 평균">${statFmt(mean,'점')}</td><td data-label="평균 대비">${mine&&mean!==null?statFmt(Number(mine.score)-mean,'점'):'—'}</td></tr>`}).join('')||'<tr><td colspan="5">이번 달 응시한 시험이 없습니다.</td></tr>'}</tbody></table></div></section>`;
+ el.innerHTML=`<section class="panel"><h2>${esc(s.name)} 학생 <span class="muted">${esc(s.school||'학교 미입력')} · ${esc(s.grade||'학년 미입력')}</span></h2><div class="stat-cards">${statCard('기록 기준 출석률',regular.length?statFmt(present/regular.length*100,'%'):'—',`${present}/${regular.length}회 출석 · 보강 ${rows.filter(r=>r.attendance==='makeup').length}회`)}${statCard('숙제 평균',statFmt(hw,'%'),`검사한 ${rated.length}회만 반영 · 미검사 제외`)}${statCard(mockRows.length?'적중모의고사 평균':'최근 시험 점수',mockRows.length?statFmt(mockMean,'점'):(own?statFmt(own.score,'점'):'—'),mockRows.length?`${mockRows.length}회 응시 · 미응시 제외`:(newest?newest.test_name:'이번 달 시험 기록 없음'))}${statCard(mockRows.length?'회차별 학년 평균의 평균':'해당 시험 반 평균',statFmt(mockRows.length?mockAvg:avg,'점'),mockRows.length?'응시 회차 기준 학년 평균':(newest?`${newest.max_score}점 만점`:'이번 달 시험 기록 없음'))}</div><p class="record-help">출석률은 현재 저장된 정규 수업 기록만 기준으로 계산한 임시 수치입니다. 보강은 분모에서 제외하고 지각·결석은 출석으로 인정하지 않습니다. 정확한 출석률은 예정 수업일 연결 후 계산할 수 있습니다. 숙제 검사 안 함은 평균에서 제외되며 F(0%)와 다릅니다.</p></section><section class="panel"><h2>최근 응시 시험 6개 · 성적 추이</h2><p class="record-help">조회 월과 관계없이 실제 응시한 최신 시험 최대 6개를 날짜순으로 표시합니다. 시험 만점이 다르면 100점 기준 비율(%)로 환산하며, 각 시험의 반 평균과 비교합니다.</p>${statChart(trend,[{key:'student',name:'학생 점수',color:'#8cc7f2'},{key:'average',name:'해당 시험 반 평균',color:'#e7b27d'}],{labels:['학생 점수','반 평균']})}</section><section class="panel"><h2>선택 월 시험 기록</h2><div class="tablewrap"><table><thead><tr><th>날짜</th><th>시험명</th><th>개인 점수</th><th>반 평균</th><th>평균 대비</th></tr></thead><tbody>${mockRows.map(r=>`<tr><td>반영 월 ${esc(statState.month)}</td><td>${esc(r.period_key)} · ${r.round_no}회</td><td>${statFmt(r.score,'점')}</td><td>${statFmt(r.grade_average,'점')}</td><td>${statFmt(Number(r.score)-Number(r.grade_average),'점')}</td></tr>`).join('')}${monthly.map(t=>{const arr=statState.scores.filter(x=>x.test_id===t.id),mine=arr.find(x=>x.student_id===s.id),mean=t.academy_average??statMean(arr.map(x=>Number(x.score)));return `<tr><td data-label="날짜">${esc(t.test_date)}</td><td data-label="시험">${esc(t.test_name)}</td><td data-label="개인 점수">${mine?statFmt(mine.score,'점'):'—'}</td><td data-label="반 평균">${statFmt(mean,'점')}</td><td data-label="평균 대비">${mine&&mean!==null?statFmt(Number(mine.score)-mean,'점'):'—'}</td></tr>`}).join('')||(!mockRows.length?'<tr><td colspan="5">이번 달 응시한 시험이 없습니다.</td></tr>':'')}</tbody></table></div></section>`;
 }
 function renderClassStatistics(){
  const el=$('statResult'),cls=classes.find(x=>x.id===statState.classId);if(!cls)return;
@@ -601,9 +602,33 @@ function renderClassStatistics(){
 /* 적중모의고사 엑셀: 원본 파일은 서버에 올리지 않고 브라우저에서만 읽습니다. */
 const mockState={workbook:null,rows:[],period:'',grade:'',sheet:'',busy:false};
 async function mockLoadXlsx(){if(window.XLSX)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=resolve;script.onerror=()=>reject(Error('엑셀 분석 라이브러리를 불러오지 못했습니다.'));document.head.appendChild(script)})}
-function mockExamPage(){return `<h1>적중모의고사 엑셀 일괄 등록</h1><p class="muted">내신기간 출석부의 회차별 점수를 읽습니다. 학교가 달라도 같은 학년의 실제 응시자 평균으로 비교하며, 결시는 0점 처리하지 않습니다.</p><section class="panel"><h2>① 엑셀 파일 및 시트 선택</h2><label>기존 출석부 엑셀<input type="file" accept=".xlsx,.xls" onchange="mockReadFile(this.files[0])"></label><div class="fields"><label>시트<select id="mockSheet" onchange="mockParseSheet()"><option value="">파일을 선택해 주세요</option></select></label><label>시험 기간 키<input id="mockPeriod" placeholder="예: 2026-2-중간" onchange="mockParseSheet()"></label><label>학년<input id="mockGrade" readonly placeholder="시트명에서 자동 인식"></label></div><p class="record-help">예: 중1(26-2 중간). 1행의 '1회'~'8회' 점수 열을 인식합니다. 출석 열과 U열의 수식 평균은 가져오지 않고 점수로 재계산합니다.</p></section><section class="panel"><h2>② 학생 연결 및 등록 전 확인</h2><p id="mockStatus" class="muted">엑셀 파일을 선택해 주세요.</p><div id="mockPreview"></div><div class="actions"><button class="primary" id="mockSave" onclick="mockSave()" disabled>검증한 점수 일괄 저장</button></div></section>`}
+function mockExamPage(){setTimeout(()=>mockLoadMonths().catch(()=>{}),0);return `<h1>적중모의고사 엑셀 일괄 등록</h1><p class="muted">내신기간 출석부의 회차별 점수를 읽습니다. 학교가 달라도 같은 학년의 실제 응시자 평균으로 비교하며, 결시는 0점 처리하지 않습니다.</p><section class="panel"><h2>① 엑셀 파일 및 시트 선택</h2><label>기존 출석부 엑셀<input type="file" accept=".xlsx,.xls" onchange="mockReadFile(this.files[0])"></label><div class="fields"><label>시트<select id="mockSheet" onchange="mockParseSheet()"><option value="">파일을 선택해 주세요</option></select></label><label>시험 기간 키<input id="mockPeriod" placeholder="예: 2026-2-중간" onchange="mockParseSheet()"></label><label>성적 반영 월<input id="mockReportMonth" type="month" value="2026-11"></label><label>학년<input id="mockGrade" readonly placeholder="시트명에서 자동 인식"></label></div><div class="actions"><button class="secondary" onclick="mockSaveMonth()">이 평가 묶음의 반영 월 저장</button><button class="secondary" onclick="mockLoadMonths()">등록된 반영 월 확인</button></div><p id="mockMonthStatus" class="muted">반영 월은 시험 기간 키별로 저장됩니다. 이미 등록한 점수도 자동 연결됩니다.</p><p class="record-help">예: 중1(26-2 중간). 1행의 '1회'~'8회' 점수 열을 인식합니다. 출석 열과 U열의 수식 평균은 가져오지 않고 점수로 재계산합니다.</p></section><section class="panel"><h2>② 학생 연결 및 등록 전 확인</h2><p id="mockStatus" class="muted">엑셀 파일을 선택해 주세요.</p><div id="mockPreview"></div><div class="actions"><button class="primary" id="mockSave" onclick="mockSave()" disabled>검증한 점수 일괄 저장</button></div></section>`}
+async function mockLoadMonths(){
+ try{
+  const {data,error}=await client.rpc('piltop_mock_period_month_list');if(error)throw error;
+  mockMonthMap=Object.fromEntries((data||[]).map(r=>[r.period_key,r.report_month]));
+  const period=$('mockPeriod')?.value?.trim();if(period&&mockMonthMap[period]&&$('mockReportMonth'))$('mockReportMonth').value=mockMonthMap[period];
+  if($('mockMonthStatus'))$('mockMonthStatus').textContent=Object.entries(mockMonthMap).map(([k,v])=>k+' → '+v).join(' / ')||'저장된 반영 월이 없습니다.';
+  return mockMonthMap;
+ }catch(e){if($('mockMonthStatus'))$('mockMonthStatus').textContent='반영 월 조회 실패: '+e.message;throw e}
+}
+let mockMonthMap={};
+async function mockSaveMonth(){
+ const period=$('mockPeriod')?.value?.trim(),month=$('mockReportMonth')?.value;
+ if(!/^20\\d{2}-[12]-(중간|기말)$/.test(period||'')||!/^20\\d{2}-(0[1-9]|1[0-2])$/.test(month||'')){alert('시험 기간 키와 반영 월을 확인해 주세요.');return}
+ try{const {error}=await client.rpc('piltop_mock_period_month_set',{p_period:period,p_month:month});if(error)throw error;mockMonthMap[period]=month;$('mockMonthStatus').textContent=period+' → '+month+' 저장 완료. 기존 회차 성적에도 적용됩니다.'}
+ catch(e){$('mockMonthStatus').textContent='저장 실패: '+e.message}
+}
+async function mockForMonth(month,studentId=null){
+ const {data:maps,error:me}=await client.rpc('piltop_mock_period_month_list');if(me)throw me;
+ const periods=(maps||[]).filter(x=>x.report_month===month).map(x=>x.period_key);
+ if(!periods.length)return [];
+ let q=client.from('mock_exam_scores').select('student_id,period_key,round_no,score,grade_average').in('period_key',periods);
+ if(studentId)q=q.eq('student_id',studentId);
+ const {data,error}=await q;if(error)throw error;return data||[];
+}
 async function mockReadFile(file){if(!file)return;const status=$('mockStatus');try{status.textContent='엑셀 분석 중...';await mockLoadXlsx();mockState.workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});const sel=$('mockSheet');sel.innerHTML='<option value="">시트를 선택해 주세요</option>'+mockState.workbook.SheetNames.filter(n=>/^중[123]\s*\(\s*\d{2}-[12]\s*(?:중간|기말)\s*\)/.test(n)).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(sel.options.length>1){sel.selectedIndex=1;mockParseSheet()}else status.textContent='중1(26-2 중간) 형식의 시트를 찾지 못했습니다.'}catch(e){status.textContent='엑셀 읽기 실패: '+e.message}}
-function mockParseSheet(){const name=$('mockSheet')?.value;if(!name||!mockState.workbook)return;const match=name.match(/^중([123])\s*\(\s*(\d{2})-([12])\s*(중간|기말)\s*\)/);if(!match){$('mockStatus').textContent='시트명에서 학년과 시험 기간을 인식할 수 없습니다.';return}const period=`20${match[2]}-${match[3]}-${match[4]}`,grade=`중${match[1]}`;if(mockState.sheet!==name){$('mockPeriod').value=period;mockState.sheet=name}mockState.period=$('mockPeriod').value.trim();mockState.grade=grade;$('mockGrade').value=grade;const grid=XLSX.utils.sheet_to_json(mockState.workbook.Sheets[name],{header:1,defval:null,raw:true});const header=grid[0]||[];const columns=[];for(let c=0;c<header.length;c++){const h=String(header[c]??'').trim(),m=h.match(/^([1-8])회$/);if(m)columns.push({round:Number(m[1]),col:c})}if(columns.length!==8){$('mockStatus').textContent='1~8회 점수 열을 모두 찾지 못했습니다. 시트 양식을 확인해 주세요.';return}const rows=[];for(let r=2;r<grid.length;r++){const line=grid[r]||[],studentName=String(line[2]??'').trim(),school=String(line[3]??'').trim();if(!studentName||!school||!/^중[123]$/.test(String(line[1]??'').trim()))continue;const scores={};let bad='';for(const col of columns){const raw=line[col.col];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const v=Number(raw);if(!Number.isFinite(v)||v<0||v>100){bad=`${col.round}회 점수 오류`;break}scores[col.round]=v}if(!Object.keys(scores).length)continue;const candidates=students.filter(s=>s.name.replace(/\s/g,'')===studentName.replace(/\s/g,'')&&String(s.school||'').replace(/\s/g,'')===school.replace(/\s/g,'')&&s.grade===grade);rows.push({name:studentName,school,grade,scores,studentId:candidates.length===1?candidates[0].id:'',error:bad})}mockState.rows=rows;mockRender()}
+function mockParseSheet(){const name=$('mockSheet')?.value;if(!name||!mockState.workbook)return;const match=name.match(/^중([123])\s*\(\s*(\d{2})-([12])\s*(중간|기말)\s*\)/);if(!match){$('mockStatus').textContent='시트명에서 학년과 시험 기간을 인식할 수 없습니다.';return}const period=`20${match[2]}-${match[3]}-${match[4]}`,grade=`중${match[1]}`;if(mockState.sheet!==name){$('mockPeriod').value=period;mockState.sheet=name}mockState.period=$('mockPeriod').value.trim();mockState.grade=grade;if(mockMonthMap[mockState.period])$('mockReportMonth').value=mockMonthMap[mockState.period];else $('mockReportMonth').value=(match[3]==='1'?`20${match[2]}-04`:`20${match[2]}-11`);$('mockGrade').value=grade;const grid=XLSX.utils.sheet_to_json(mockState.workbook.Sheets[name],{header:1,defval:null,raw:true});const header=grid[0]||[];const columns=[];for(let c=0;c<header.length;c++){const h=String(header[c]??'').trim(),m=h.match(/^([1-8])회$/);if(m)columns.push({round:Number(m[1]),col:c})}if(columns.length!==8){$('mockStatus').textContent='1~8회 점수 열을 모두 찾지 못했습니다. 시트 양식을 확인해 주세요.';return}const rows=[];for(let r=2;r<grid.length;r++){const line=grid[r]||[],studentName=String(line[2]??'').trim(),school=String(line[3]??'').trim();if(!studentName||!school||!/^중[123]$/.test(String(line[1]??'').trim()))continue;const scores={};let bad='';for(const col of columns){const raw=line[col.col];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const v=Number(raw);if(!Number.isFinite(v)||v<0||v>100){bad=`${col.round}회 점수 오류`;break}scores[col.round]=v}if(!Object.keys(scores).length)continue;const candidates=students.filter(s=>s.name.replace(/\s/g,'')===studentName.replace(/\s/g,'')&&String(s.school||'').replace(/\s/g,'')===school.replace(/\s/g,'')&&s.grade===grade);rows.push({name:studentName,school,grade,scores,studentId:candidates.length===1?candidates[0].id:'',error:bad})}mockState.rows=rows;mockRender()}
 function mockRoundAvgs(){const out={};for(let n=1;n<=8;n++){const vals=mockState.rows.map(r=>r.scores[n]).filter(v=>Number.isFinite(v));out[n]=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null}return out}
 function mockRender(){const rows=mockState.rows,avgs=mockRoundAvgs();$('mockStatus').textContent=`${esc(mockState.sheet)} · ${rows.length}명 · 시험 기간 ${mockState.period} · 미연결 ${rows.filter(r=>!r.studentId).length}명`;const html=`<div class="tablewrap"><table><thead><tr><th>엑셀 학생</th><th>홈페이지 학생 연결</th>${Array.from({length:8},(_,i)=>`<th>${i+1}회</th>`).join('')}<th>학생 평균</th><th>확인</th></tr></thead><tbody>${rows.map((r,i)=>{const vals=Object.values(r.scores);return `<tr><td>${esc(r.name)}<br><small>${esc(r.school)} · ${esc(r.grade)}</small></td><td><select onchange="mockState.rows[${i}].studentId=this.value;mockUpdateSave()"><option value="">연결 필요</option>${students.filter(s=>s.grade===r.grade).map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(s.grade)}</option>`).join('')}</select></td>${Array.from({length:8},(_,j)=>`<td>${r.scores[j+1]??'—'}</td>`).join('')}<td>${(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1)}</td><td>${esc(r.error||'')}</td></tr>`}).join('')}<tr><th colspan="2">학년별 회차 평균</th>${Array.from({length:8},(_,j)=>`<th>${avgs[j+1]===null?'—':avgs[j+1].toFixed(1)}</th>`).join('')}<th colspan="2">응시자만 포함</th></tr></tbody></table></div>`;$('mockPreview').innerHTML=rows.length?html:'<p class="muted">등록할 점수가 없습니다.</p>';mockUpdateSave()}
 function mockUpdateSave(){const rows=mockState.rows,ids=rows.map(r=>r.studentId).filter(Boolean);$('mockSave').disabled=mockState.busy||!rows.length||rows.some(r=>!r.studentId||r.error)||new Set(ids).size!==ids.length||!/^(20\d{2})-[12]-(중간|기말)$/.test(mockState.period)}
@@ -910,18 +935,13 @@ let analysis=null;const latestWithAnalysis=[...monthly].sort((a,b)=>b.test.test_
  if(latestWithAnalysis.length){const a=await client.from('mathflat_report_analyses').select('analysis').eq('student_id',sid).in('test_id',latestWithAnalysis.map(x=>x.test_id));if(a.error)throw a.error;analysis=a.data?.[0]?.analysis||null;}
  let combinedAssessment=null;try{const ap=await client.from('assessment_parts').select('*').eq('student_id',sid).gte('exam_date',month+'-01').lt('exam_date',statMonthEnd(month)).order('exam_date',{ascending:false});if(!ap.error&&ap.data?.length){const first=ap.data[0],group=ap.data.filter(x=>x.exam_date===first.exam_date&&x.exam_name===first.exam_name);const total=group.reduce((a,x)=>a+Number(x.total_questions),0),correct=group.reduce((a,x)=>a+Number(x.correct_questions),0);if(total>0)combinedAssessment={score:Number((correct/total*100).toFixed(2)),total,correct,parts:group};}}catch(e){console.warn('별도 평가 조회 실패',e)}
  reportEditState.combinedAssessment=combinedAssessment;
- // 내신기간 기록은 월간 성적 테이블과 분리해 읽습니다. 학년별 회차 평균은 저장 당시 값입니다.
+ // 관리자가 지정한 반영 월을 기준으로 조회합니다. 실제 시험 날짜와 무관합니다.
  let mockRows=[];let mockPeriod='';
- const stForMock=students.find(s=>s.id===sid);
- if(stForMock){
-  const yr=month.slice(0,4),semester=Number(month.slice(5,7))<=7?'1':'2';
-  const candidates=[`${yr}-${semester}-중간`,`${yr}-${semester}-기말`];
-  const mr=await client.from('mock_exam_scores').select('period_key,round_no,score,grade_average').eq('student_id',sid).in('period_key',candidates).order('round_no');
-  if(!mr.error&&mr.data?.length){
-   const groups=Object.groupBy?Object.groupBy(mr.data,x=>x.period_key):mr.data.reduce((a,x)=>((a[x.period_key]??=[]).push(x),a),{});
-   const chosen=Object.keys(groups).sort((a,b)=>groups[b].length-groups[a].length)[0];
-   mockRows=groups[chosen].sort((a,b)=>a.round_no-b.round_no);mockPeriod=chosen;
-  }
+ const mapped=await mockForMonth(month,sid);
+ if(mapped.length){
+  const grouped=Object.groupBy?Object.groupBy(mapped,x=>x.period_key):mapped.reduce((a,x)=>((a[x.period_key]??=[]).push(x),a),{});
+  const chosen=Object.keys(grouped).sort((a,b)=>grouped[b].length-grouped[a].length)[0];
+  mockRows=grouped[chosen].sort((a,b)=>a.round_no-b.round_no);mockPeriod=chosen;
  }
  reportEditState.mockRows=mockRows;reportEditState.mockPeriod=mockPeriod;
  const obj=saved.data||{};
@@ -932,7 +952,7 @@ let analysis=null;const latestWithAnalysis=[...monthly].sort((a,b)=>b.test.test_
  if(!obj.evaluation_range)obj.evaluation_range=autoRange;
  if(!obj.understanding)obj.understanding=autoUnderstanding;
  if(!obj.review_points)obj.review_points=autoReview;
- reportEditState.mode=String(obj.progress||'').startsWith('[내신대비]')?'mock':(!obj.id&&month==='2026-11'&&mockRows.length?'mock':'regular');
+ reportEditState.mode=String(obj.progress||'').startsWith('[내신대비]')?'mock':(!obj.id&&mockRows.length?'mock':'regular');
  reportEditState.mockMaterials=obj.textbooks||'';reportEditState.mockRange=obj.evaluation_range||'';reportEditState.mockRangeNote=reMockExtractNote(reportEditState.mockRange);
  reportEditState.analysis=analysis;
  reportEditState.loaded=true;reportEditState.records=rs;reportEditState.monthly=monthly;reportEditState.lastSix=lastSix;reportEditState.saved=obj;reportEditState.modeChangeConfirmed=false;
