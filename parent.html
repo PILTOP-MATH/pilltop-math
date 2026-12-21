@@ -126,16 +126,26 @@ function renderTrend(){
   for(const [val,w,offset,color,desc] of [[student,24,-14,'#8ed5ff','학생 점수'],[avg,10,13,'#f2bc7b','시험 평균']]){
    if(val===null)continue;
    const x=center+offset-w/2,bar=node('rect',{x,y:y(val),width:w,height:Math.max(0,bottom-y(val)),rx:3,fill:color});
-   const title=document.createElementNS(ns,'title');title.textContent=`${r.name||'시험'} · ${desc}: ${val}점`;bar.append(title);
+   const month=String(r.month||r.date||'').slice(0,7);
+   const published=(data.reports||[]).some(rep=>rep.month===month);
+   const monthlyTab=document.querySelector('[data-tab="monthly"]');
+   const canOpen=published&&monthlyTab&&!monthlyTab.hidden&&monthlyTab.style.display!=='none';
+   const title=document.createElementNS(ns,'title');title.textContent=`${r.name||'시험'} · ${desc}: ${val}점`+(canOpen?' · 클릭하면 해당 월간 리포트로 이동':' · 발행된 월간 리포트 없음');bar.append(title);
+   if(canOpen){
+    bar.style.cursor='pointer';bar.setAttribute('tabindex','0');bar.setAttribute('role','button');
+    bar.setAttribute('aria-label',`${month} 월간 리포트 보기`);
+    const open=()=>{const sel=$('reportMonth');if(![...sel.options].some(o=>o.value===month))return;sel.value=month;renderReport();tab('monthly');$('monthlyPane').scrollIntoView({behavior:'smooth',block:'start'});};
+    bar.addEventListener('click',open);bar.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+   }
    node('text',{x:center+offset,y:Math.max(top-8,y(val)-7),'text-anchor':'middle',fill:color,'font-size':11,'font-weight':700},String(Math.round(val*10)/10));
   }
-  const date=String(r.date||'').slice(5),full=String(r.name||'시험'),short=full.length>15?full.slice(0,14)+'…':full;
+  const date=String(r.date||'').slice(5),full=String(r.name||'시험').replace(/^매쓰플랫\s*[·ㆍ:：-]\s*/,'').trim(),short=full.length>15?full.slice(0,14)+'…':full;
   node('text',{x:center,y:225,'text-anchor':'middle',fill:'#c9d7e5','font-size':12},date);
   const label=node('text',{x:center,y:244,'text-anchor':'middle',fill:'#a5b6c9','font-size':10},short);
   const title=document.createElementNS(ns,'title');title.textContent=full;label.append(title);
  });
  box.append(svg);
- add(box,'p','막대 위 숫자는 점수입니다. 시험명이 길면 일부 생략되며, 마우스를 올리면 전체 이름을 볼 수 있습니다.','sub');
+ add(box,'p','막대 위 숫자는 점수입니다. 발행된 월간 리포트가 있는 달은 막대를 누르면 해당 리포트로 이동합니다.','sub');
 }
 function renderReport(){const box=$('report');box.replaceChildren();const r=(data.reports||[]).find(x=>x.month===$('reportMonth').value);if(!r){add(box,'p','발행된 리포트가 없습니다.','empty');return}const s=r.snapshot||{};for(const [label,val] of [['평가 점수',s.score==null?'—':s.score+'점'],['숙제 이행률',s.homework_pct==null?'—':s.homework_pct+'%'],['사용 교재',s.materials],['학습 진도',s.progress],['평가 범위',s.evaluation_range],['단원별 이해도',s.understanding],['복습 포인트',s.review_points],['학습 안내 및 총평',s.notice]]){if(val===null||val===undefined||val==='')continue;add(box,'h3',label);add(box,'div',String(val),'reporttext')}if(s.kind==='mock'&&s.mock_rows?.length){add(box,'h3','적중모의고사 회차별 결과');for(const x of s.mock_rows){const item=add(box,'div',null,'item between');add(item,'span',x.round+'회');add(item,'span',x.score==null?'미응시':x.score+'점','tag')}}}
 async function renderDaily(c){const box=$('daily');try{const r=await c.rpc('piltop_parent_daily_view',{p_token:token});if(r.error)throw r.error;box.replaceChildren();if(!r.data?.length){add(box,'p','아직 발행된 일일 리포트가 없습니다.','empty');return}for(const d of r.data){const card=add(box,'article',null,'item lesson');add(card,'h3',d.lesson_date+' 수업');add(card,'p',`출결: ${({present:'출석',late:'지각',absent:'결석',makeup:'보강'}[d.attendance]||'미입력')} · 숙제: ${d.homework_grade||'미평가'}`,'sub');for(const [name,value] of [['수업 내용',d.lesson_content],['학습 진도',d.progress_text],['다음 숙제',d.next_homework],['공통 피드백',d.common_feedback],['개별 피드백',d.feedback]]){if(!value)continue;add(card,'h4',name);add(card,'p',value)}}}catch(e){box.replaceChildren();add(box,'p','일일 리포트를 불러오지 못했습니다.','empty')}}
