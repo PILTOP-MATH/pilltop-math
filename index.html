@@ -615,7 +615,7 @@ async function mockLoadMonths(){
 let mockMonthMap={};
 async function mockSaveMonth(){
  const period=$('mockPeriod')?.value?.trim(),month=$('mockReportMonth')?.value;
- if(!/^20\d{2}-[12]-(중간|기말)$/.test(period||'')||!/^20\\d{2}-(0[1-9]|1[0-2])$/.test(month||'')){alert('시험 기간 키와 반영 월을 확인해 주세요.');return}
+ if(!/^20\d{2}-[12]-(중간|기말)$/.test(period||'')||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month||'')){alert('시험 기간 키와 반영 월을 확인해 주세요.');return}
  try{const {error}=await client.rpc('piltop_mock_period_month_set',{p_period:period,p_month:month});if(error)throw error;mockMonthMap[period]=month;$('mockMonthStatus').textContent=period+' → '+month+' 저장 완료. 기존 회차 성적에도 적용됩니다.'}
  catch(e){$('mockMonthStatus').textContent='저장 실패: '+e.message}
 }
