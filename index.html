@@ -1336,7 +1336,7 @@ function drBookingNotices(student){
  const sid=student.id,rec=dailyReportState.records[sid]||{};
  const currentTest=(dailyReportState.tests[sid]||[]).find(t=>t.test_date===dailyReportState.date);
  const candidates=[];
- if(['B','C','D','E','F'].includes(rec.homework_grade))candidates.push({kind:'homework',date:dailyReportState.date,label:'숙제 보강'});
+ if((dailyReportState.bookingTasks[sid]||[]).some(t=>t.kind==='homework'&&t.source_date===dailyReportState.date))candidates.push({kind:'homework',date:dailyReportState.date,label:'숙제 보강'});
  if(currentTest?.result==='FAIL')candidates.push({kind:'test',date:dailyReportState.date,label:'백지TEST 재시험'});
  return candidates.map(c=>{
   const task=(dailyReportState.bookingTasks[sid]||[]).find(t=>t.kind===c.kind&&t.source_date===c.date);
@@ -1375,21 +1375,37 @@ function drCanvas(student){
  const status=attendanceNames[rec.attendance]||'미입력',colors={present:'#83d8b3',late:'#f2d18c',absent:'#f2a6a6',makeup:'#83c9ff'},col=colors[rec.attendance]||'#a8b9cc';
  g.font='bold 35px "Paperlogy", "Malgun Gothic", sans-serif';const nameWidth=g.measureText(student.name).width;
  const badgeX=78+nameWidth,badgeW=Math.max(66,Math.ceil(status.length*21+29));const badgeH=34,badgeY=y-28,badgeR=17;round(badgeX,badgeY,badgeW,badgeH,'#1a3b34',badgeR);g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();g.roundRect(badgeX+.7,badgeY+.7,badgeW-1.4,badgeH-1.4,badgeR);g.stroke();g.fillStyle=col;g.font='bold 19px "Paperlogy", "Malgun Gothic", sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(status,badgeX+badgeW/2,badgeY+badgeH/2+1);g.textBaseline='alphabetic';g.textAlign='left';y+=35;
- // 미검사일 때는 숙제 카드만 전체 너비로 표시합니다. 검사 완료 시에는 기존 2열 배치를 유지합니다.
+ // 숙제 미완료 내용은 이행률 카드 안에 표시하고, 반 평균 카드는 같은 높이로 맞춥니다.
+ const missingNote=['B','C','D','E','F'].includes(grade)?String(rec.homework_missing_note||'').trim():'';
+ let missingLines=[];
+ if(rate!==null&&missingNote){
+  g.font='17px "Paperlogy", "Malgun Gothic", sans-serif';
+  const noteText='미완료 내용 · '+missingNote;
+  for(const paragraph of noteText.split('\n')){
+   let line='';
+   for(const ch of paragraph){if(line&&g.measureText(line+ch).width>340){missingLines.push(line);line=''}line+=ch}
+   missingLines.push(line);
+  }
+ }
+ const homeworkCardH=rate===null?143:Math.max(143,143+(missingLines.length?18+missingLines.length*26:0));
  if(rate===null){
-  round(48,y,804,143,'#1a2738');
+  round(48,y,804,homeworkCardH,'#1a2738');
   label('오늘 숙제 이행률',73,y+34,19,'#a8bdd3');
   label('미검사',73,y+90,40,'#fff',true);
   label('검사 기록 없음',73,y+124,19,'#83c9ff');
  }else{
-  round(48,y,392,143,'#1a2738');round(460,y,392,143,'#1a2738');
+  round(48,y,392,homeworkCardH,'#1a2738');round(460,y,392,homeworkCardH,'#1a2738');
   label('오늘 숙제 이행률',73,y+34,19,'#a8bdd3');label(rate+'%',73,y+90,40,'#fff',true);
   label(grade?grade+'등급':'검사 기록 없음',73,y+124,19,'#83c9ff');
-  label('오늘 반 평균',485,y+34,19,'#a8bdd3');label(avg===null?'—':avg+'%',485,y+90,40,'#fff',true);
+  missingLines.forEach((line,i)=>label(line,73,y+165+i*26,17,'#b7c6d7'));
+  // 오른쪽은 제목을 위에 고정하고 점수·평균 대비를 남는 높이에 분산합니다.
+  label('오늘 반 평균',485,y+34,19,'#a8bdd3');
+  const extraH=homeworkCardH-143;
+  label(avg===null?'—':avg+'%',485,y+90+extraH*.48,40,'#fff',true);
   const delta=avg===null?null:rate-avg;
-  label(delta===null?'반 평균 비교 불가':delta===0?'반 평균과 동일':`반 평균 대비 ${delta>0?'+':''}${delta}%p`,485,y+124,18,delta===null?'#a8bdd3':delta>=0?'#83d8b3':'#f2a6a6');
+  label(delta===null?'반 평균 비교 불가':delta===0?'반 평균과 동일':`반 평균 대비 ${delta>0?'+':''}${delta}%p`,485,y+124+extraH,18,delta===null?'#a8bdd3':delta>=0?'#83d8b3':'#f2a6a6');
  }
- y+=169;label('등급 기준  ·  A 100%  |  B 70%  |  C 50%  |  D 30%  |  E 10%  |  F 0%',74,y,16,'#aab8c9');y+=38;
+ y+=homeworkCardH+26;label('등급 기준  ·  A 100%  |  B 70%  |  C 50%  |  D 30%  |  E 10%  |  F 0%',74,y,16,'#aab8c9');y+=38;
  let section=0;
  const sectionTitle=(text)=>`${String(++section).padStart(2,'0')}. ${text}`;
  // Compact chart; plot and dates share the same horizontal axis and y-axis labels are right aligned.
