@@ -731,7 +731,26 @@ function mockParseSheet(){const name=$('mockSheet')?.value;if(!name||!mockState.
 function mockRoundAvgs(){const out={};for(let n=1;n<=8;n++){const vals=mockState.rows.map(r=>r.scores[n]).filter(v=>Number.isFinite(v));out[n]=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null}return out}
 function mockRender(){const rows=mockState.rows,avgs=mockRoundAvgs();$('mockStatus').textContent=`${esc(mockState.sheet)} · ${rows.length}명 · 시험 기간 ${mockState.period} · 미연결 ${rows.filter(r=>!r.studentId).length}명`;const html=`<div class="tablewrap"><table><thead><tr><th>엑셀 학생</th><th>홈페이지 학생 연결</th>${Array.from({length:8},(_,i)=>`<th>${i+1}회</th>`).join('')}<th>학생 평균</th><th>확인</th></tr></thead><tbody>${rows.map((r,i)=>{const vals=Object.values(r.scores);return `<tr><td>${esc(r.name)}<br><small>${esc(r.school)} · ${esc(r.grade)}</small></td><td><select onchange="mockState.rows[${i}].studentId=this.value;mockUpdateSave()"><option value="">연결 필요</option>${students.filter(s=>s.grade===r.grade).map(s=>`<option value="${esc(s.id)}" ${s.id===r.studentId?'selected':''}>${esc(s.name)} · ${esc(s.school||'')} · ${esc(s.grade)}</option>`).join('')}</select></td>${Array.from({length:8},(_,j)=>`<td>${r.scores[j+1]??'—'}</td>`).join('')}<td>${(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1)}</td><td>${esc(r.error||'')}</td></tr>`}).join('')}<tr><th colspan="2">학년별 회차 평균</th>${Array.from({length:8},(_,j)=>`<th>${avgs[j+1]===null?'—':avgs[j+1].toFixed(1)}</th>`).join('')}<th colspan="2">응시자만 포함</th></tr></tbody></table></div>`;$('mockPreview').innerHTML=rows.length?html:'<p class="muted">등록할 점수가 없습니다.</p>';mockUpdateSave()}
 function mockUpdateSave(){const rows=mockState.rows,ids=rows.map(r=>r.studentId).filter(Boolean);$('mockSave').disabled=mockState.busy||!rows.length||rows.some(r=>!r.studentId||r.error)||new Set(ids).size!==ids.length||!/^(20\d{2})-[12]-(중간|기말)$/.test(mockState.period)}
-async function mockSave(){mockUpdateSave();if($('mockSave').disabled)return;const rows=mockState.rows,period=mockState.period,avg=mockRoundAvgs();const payload=rows.flatMap(r=>Object.entries(r.scores).map(([round,score])=>({student_id:r.studentId,period_key:period,grade:r.grade,school_at_exam:r.school,round_no:Number(round),score,grade_average:Number(avg[round].toFixed(4)),source_sheet:mockState.sheet})));if(!confirm(`${rows.length}명, ${payload.length}개 회차 점수를 저장할까요?\n기존 기록과 중복되면 덮어쓰지 않고 중단합니다.`))return;mockState.busy=true;mockUpdateSave();try{const ids=rows.map(r=>r.studentId);const {data:existing,error:readErr}=await client.from('mock_exam_scores').select('student_id,round_no').eq('period_key',period).in('student_id',ids);if(readErr)throw readErr;const keys=new Set((existing||[]).map(r=>r.student_id+'|'+r.round_no));const duplicates=payload.filter(r=>keys.has(r.student_id+'|'+r.round_no));if(duplicates.length)throw Error(`기존 점수 ${duplicates.length}건이 있어 저장을 중단했어. 기존 기록은 변경하지 않았어.`);const {error}=await client.from('mock_exam_scores').insert(payload);if(error)throw error;$('mockStatus').textContent=`저장 완료: ${rows.length}명, ${payload.length}개 점수. 기존 성적은 변경하지 않았습니다.`}catch(e){$('mockStatus').textContent='저장 실패: '+e.message}finally{mockState.busy=false;mockUpdateSave()}}
+async function mockSave(){
+ mockUpdateSave();if($('mockSave').disabled)return;
+ const rows=mockState.rows,period=mockState.period,avg=mockRoundAvgs();
+ const payload=rows.flatMap(r=>Object.entries(r.scores).map(([round,score])=>({student_id:r.studentId,period_key:period,grade:r.grade,school_at_exam:r.school,round_no:Number(round),score,grade_average:Number(avg[round].toFixed(4)),source_sheet:mockState.sheet})));
+ if(!confirm(`${rows.length}명, ${payload.length}개 회차 점수를 저장할까요?\n기존 동일 학생·시험기간·회차의 점수는 최신 엑셀 값으로 갱신하고, 새로운 회차는 추가합니다. 엑셀에 없는 기록은 유지됩니다.`))return;
+ mockState.busy=true;mockUpdateSave();
+ try{
+  const ids=rows.map(r=>r.studentId);
+  const {data:existing,error:readErr}=await client.from('mock_exam_scores').select('id,student_id,round_no').eq('period_key',period).in('student_id',ids);
+  if(readErr)throw readErr;
+  const existingMap=new Map((existing||[]).map(r=>[r.student_id+'|'+r.round_no,r.id]));
+  const additions=[],changes=[];
+  for(const record of payload){const id=existingMap.get(record.student_id+'|'+record.round_no);if(id)changes.push({id,...record});else additions.push(record)}
+  // 기존 행의 ID를 기준으로 갱신하므로 별도의 UNIQUE 제약 조건을 요구하지 않습니다.
+  for(const record of changes){const {id,...values}=record;const {error}=await client.from('mock_exam_scores').update(values).eq('id',id);if(error)throw error}
+  if(additions.length){const {error}=await client.from('mock_exam_scores').insert(additions);if(error)throw error}
+  $('mockStatus').textContent=`저장 완료: ${rows.length}명, 기존 ${changes.length}건 갱신 · 신규 ${additions.length}건 추가. 성적관리와 월간 리포트는 새로 조회하면 최신 회차 평균이 반영됩니다.`;
+ }catch(e){$('mockStatus').textContent='저장 중 오류: '+e.message+' (일부 점수가 저장되었을 수 있습니다. 오류 해결 후 같은 파일을 다시 등록하면 갱신할 수 있습니다.)'}
+ finally{mockState.busy=false;mockUpdateSave()}
+}
 
 /* 매쓰플랫 PDF 일괄 등록: PDF는 브라우저 안에서만 분석하고 원본을 서버로 전송하지 않습니다. */
 const mfState={items:[],busy:false};
