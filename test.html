@@ -749,12 +749,13 @@ async function ufReadFiles(files){if(!files?.length)return;unifiedState.items=[]
 // 매쓰플랫 문항별 진단의 O/X는 텍스트가 아닌 벡터 도형입니다.
 // PDF.js로 해당 페이지를 캔버스에 그린 뒤, 문항 번호와 같은 높이의 표시 색상을 읽습니다.
 // 파랑=정답, 주황/적갈=오답. 불명확하면 자동 확정하지 않습니다.
+function ufNormalizePdfText(value){return String(value||'').replace(/[\u0000-\u001f\u007f\u00a0]/g,' ').replace(/\s+/g,' ').trim()}
 async function ufReadVectorMarks(doc){
  const marks=new Map();let inDiagnosis=false;
  for(let n=1;n<=doc.numPages;n++){
   const page=await doc.getPage(n), content=await page.getTextContent();
   const items=content.items.filter(i=>String(i.str||'').trim()).map(i=>({t:String(i.str).trim(),x:i.transform[4],y:i.transform[5]}));
-  const fullText=items.map(i=>i.t).join(' ');
+  const fullText=ufNormalizePdfText(items.map(i=>i.t).join(' '));
   if(/(?:ASSESSMENT|학습평가|평가결과요약)/.test(fullText))break;
   if(/문항별\s*진단/.test(fullText))inDiagnosis=true;
   if(!inDiagnosis)continue;
@@ -800,7 +801,7 @@ async function ufInspectPdfPipeline(doc){
    const page=await doc.getPage(n);
    const content=await page.getTextContent();
    const items=(content.items||[]).filter(i=>String(i.str||'').trim());
-   const joined=items.map(i=>String(i.str)).join(' ');
+   const joined=ufNormalizePdfText(items.map(i=>String(i.str)).join(' '));
    const diagnosis=/문항별\s*진단/.test(joined);
    const assessment=/(?:ASSESSMENT|학습평가|평가결과요약)/.test(joined);
    const numbered=items.filter(i=>/\d{1,3}\s*번/.test(String(i.str||''))).slice(0,30).map(i=>({text:i.str,x:Math.round(i.transform?.[4]||0),y:Math.round(i.transform?.[5]||0)}));
@@ -823,7 +824,7 @@ async function ufReadQuestionCounts(doc,score){
  for(let n=1;n<=doc.numPages;n++){
   const lines=await mfPageLines(doc,n);
   for(let i=0;i<lines.length;i++){
-   const line=lines[i];
+   const line=ufNormalizePdfText(lines[i]);
    if(/대표 취약 유형/.test(line)){inWeak=true;const right=line.split('대표 취약 유형')[1]||'';for(const m of right.matchAll(/(\d{1,3})\s*번/g))weakNumbers.add(Number(m[1]));continue}
    if(/문항별\s*진단/.test(line)){inDiagnosis=true;inWeak=false;continue}
    if(/(?:ASSESSMENT|학습평가|평가결과요약)/.test(line)){inDiagnosis=false;inWeak=false}
@@ -872,7 +873,7 @@ function ufRender(){
 function ufSummary(){const el=$('ufSummary');if(!el)return;const groups=new Map();for(const r of unifiedState.items){if(!r.studentId)continue;if($('ufComposition')?.value==='common'){if(Number.isFinite(Number(r.score)))groups.set(r.studentId,{score:Number(r.score)});continue}if(r.total===''||r.correct==='')continue;const t=Number(r.total),c=Number(r.correct);if(!Number.isInteger(t)||!Number.isInteger(c)||t<1||c<0||c>t)continue;const g=groups.get(r.studentId)||{t:0,c:0};g.t+=t;g.c+=c;groups.set(r.studentId,g)}el.textContent=[...groups].map(([sid,g])=>`${students.find(s=>s.id===sid)?.name||'학생'}: ${g.score!==undefined?g.score+'점':`${g.c}/${g.t}문항 · ${(g.c/g.t*100).toFixed(2)}점`}`).join(' / ')||($('ufComposition')?.value==='common'?'PDF 점수를 확인해 주세요.':'문항 수와 정답 수를 입력하면 합산 점수가 표시됩니다.')}
 async function ufSave(){if(unifiedState.busy)return;const date=$('ufDate')?.value,reportMonth=$('ufReportMonth')?.value,name=$('ufName')?.value.trim(),kind=$('ufKind')?.value,items=unifiedState.items,both=$('ufComposition')?.value==='both';if(!date||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(reportMonth||'')||!name||!items.length){alert('시험일, 성적 반영 월, 시험명, PDF를 확인해 주세요.');return}const seen=new Set(),groups=new Map(),rows=[];for(const r of items){const t=Number(r.total),c=Number(r.correct),s=students.find(x=>x.id===r.studentId),part=both?r.part:'common';if(r.error||!s||(both&&(r.total===''||r.correct===''||!Number.isInteger(t)||!Number.isInteger(c)||t<1||c<0||c>t))||(!both&&(!Number.isFinite(Number(r.score))||Number(r.score)<0||Number(r.score)>100))){alert(`${r.file}: 학생 연결, PDF 점수 또는 공통+심화 문항 수를 확인해 주세요. 해당 PDF는 저장하지 않았습니다.`);return}if(r.pdfName&&r.pdfName.replace(/\s/g,'')!==s.name.replace(/\s/g,'')){alert(`${r.file}: PDF 학생명과 선택 학생이 다릅니다. 확인 후 등록해 주세요.`);return}const key=s.id+'|'+part;if(seen.has(key)){alert(`${s.name}: 같은 평가 구분의 PDF가 두 개입니다. 중복 여부를 확인해 주세요.`);return}seen.add(key);const g=groups.get(s.id)||{t:0,c:0};if(both){g.t+=t;g.c+=c}else{g.score=Number(r.score)}groups.set(s.id,g);rows.push({student_id:s.id,exam_date:date,report_month:reportMonth,exam_name:name,exam_kind:kind,part_kind:part,course_name:r.course||null,total_questions:both?t:(r.total!==''?t:null),correct_questions:both?c:(r.correct!==''?c:null),source_score:r.score,source_average:r.average,analysis:{...(r.analysis||{}),questionVerified:!!r.analysis?.questionVerified,analysisStatus:r.analysis?.questionVerified?'verified':'score_only_question_diagnosis_unverified'},source_filename:r.file})}if(both){for(const [sid,g] of groups){const parts=rows.filter(r=>r.student_id===sid).map(r=>r.part_kind);if(!parts.includes('common')||!parts.includes('advanced')){alert(`${students.find(s=>s.id===sid)?.name}: 공통과 심화 PDF가 모두 필요합니다.`);return}}}const preview=[...groups].map(([sid,g])=>`${students.find(s=>s.id===sid)?.name}: ${both?`${g.c}/${g.t} = ${(100*g.c/g.t).toFixed(2)}점`:`${g.score}점 (PDF 원본)`}`).join('\n');const pending=rows.filter(r=>!r.analysis.questionVerified).length;if(pending&&!confirm(`${pending}개 PDF의 문항별 정오답 검증은 완료되지 않았습니다.\nPDF 원본 점수와 반영 월은 저장하지만 취약 유형은 확정하지 않습니다.\n계속할까요?`))return;if(!confirm(`${groups.size}명, PDF ${rows.length}개를 ${reportMonth} 성적에 저장할까요?\n${preview}\n\n기존에 같은 학생·시험일·시험명·구분으로 저장한 평가가 있으면 중복입니다.`))return;unifiedState.busy=true;ufRender();try{const ids=[...groups.keys()];const {data:existing,error:checkError}=await client.from('assessment_parts').select('student_id,part_kind,source_filename').eq('exam_date',date).eq('exam_name',name).in('student_id',ids);if(checkError)throw checkError;const collisions=(existing||[]).filter(x=>seen.has(x.student_id+'|'+x.part_kind));if(collisions.length)throw Error(`기존 평가 ${collisions.length}건과 중복됩니다. 기존 기록 보호를 위해 저장을 중단했습니다.`);const {error}=await client.from('assessment_parts').insert(rows);if(error)throw error;$('ufStatus').textContent=`저장 완료: ${groups.size}명 / PDF ${rows.length}개. 기존 시험 성적은 변경하지 않았습니다.`}catch(e){alert('저장 실패: '+e.message);if($('ufStatus'))$('ufStatus').textContent='저장 실패: '+e.message}finally{unifiedState.busy=false;if($('ufSave'))$('ufSave').disabled=false}}
 async function mfLoadPdfJs(){if(window.pdfjsLib)return;await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=resolve;sc.onerror=()=>reject(Error('PDF 분석 라이브러리를 불러오지 못했습니다.'));document.head.appendChild(sc)});window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
-async function mfPageLines(doc,n){const page=await doc.getPage(n),content=await page.getTextContent();const items=content.items.filter(x=>x.str?.trim()).map(x=>({t:x.str.trim(),x:x.transform[4],y:x.transform[5]}));items.sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];for(const item of items){let line=lines.find(l=>Math.abs(l.y-item.y)<3);if(!line){line={y:item.y,items:[]};lines.push(line)}line.items.push(item)}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ').replace(/\s+/g,' ').trim())}
+async function mfPageLines(doc,n){const page=await doc.getPage(n),content=await page.getTextContent();const items=content.items.filter(x=>x.str?.trim()).map(x=>({t:x.str.trim(),x:x.transform[4],y:x.transform[5]}));items.sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];for(const item of items){let line=lines.find(l=>Math.abs(l.y-item.y)<3);if(!line){line={y:item.y,items:[]};lines.push(line)}line.items.push(item)}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ').replace(/[\u0000-\u001f\u007f\u00a0]/g,' ').replace(/\s+/g,' ').trim())}
 // 매쓰플랫 2페이지의 3열(전국/학원/학년) 표는 위치를 기준으로 판독합니다.
 // PDF 텍스트가 한 줄로 합쳐지거나 순서가 달라도 학원 열의 점수만 선택합니다.
 async function mfExtractAcademyAverage(doc){
