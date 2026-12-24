@@ -858,6 +858,17 @@ async function ufReadQuestionCounts(doc,score){
      for(const q of questions.values())q.correct=vectorMarks.get(q.number);
    }
  }
+ // 일부 O/X만 판독되어도, 점수에서 유일하게 계산된 오답 수와
+ // 실제 도형으로 확인한 오답 수가 같다면 나머지는 정답으로 확정할 수 있습니다.
+ // 도형 판독 결과가 점수와 모순되거나 오답 표시가 부족하면 확정하지 않습니다.
+ if(!verified&&total!==''&&wrong!==null&&vectorMarks.size>0){
+   const seenWrong=[...vectorMarks].filter(([n,v])=>v===false&&questions.has(n)).map(([n])=>n);
+   const seenCorrect=[...vectorMarks].filter(([n,v])=>v===true&&questions.has(n)).map(([n])=>n);
+   if(seenWrong.length===wrong&&seenCorrect.length<=correct&&seenWrong.length+seenCorrect.length<=total){
+     verified=true;
+     for(const q of questions.values())q.correct=!seenWrong.includes(q.number);
+   }
+ }
  if(!verified&&wrong===0){verified=true;for(const q of questions.values())q.correct=true}
  else if(!verified&&wrong!==null&&weakNumbers.size===wrong&&[...weakNumbers].every(x=>questions.has(x))){verified=true;for(const q of questions.values())q.correct=!weakNumbers.has(q.number)}
  const detectedWrong=verified?nums.filter(n=>questions.get(n).correct===false):[];
