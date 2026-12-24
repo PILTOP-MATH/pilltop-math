@@ -892,22 +892,42 @@ async function ufSave(){if(unifiedState.busy)return;const date=$('ufDate')?.valu
  const ids=[...groups.keys()];
  const {data:existing,error:checkError}=await client.from('assessment_parts').select('id,student_id,part_kind,source_filename,exam_date,exam_name,report_month').in('student_id',ids);
  if(checkError)throw checkError;
+ // 동일 원본 PDF의 중복 기록을 먼저 파악하고, 목표 고유키 충돌도 사전에 검사합니다.
  const matchesByRow=rows.map(row=>({row,matches:(existing||[]).filter(old=>old.student_id===row.student_id&&old.part_kind===row.part_kind&&old.source_filename===row.source_filename)}));
+ const uniqueKey=r=>[r.student_id,r.exam_date,r.exam_name,r.part_kind].join('|');
+ const incomingKeys=new Set();
+ for(const row of rows){const key=uniqueKey(row);if(incomingKeys.has(key))throw Error('선택한 PDF 사이에 같은 학생·시험일·시험명·평가 구분이 중복됩니다.');incomingKeys.add(key)}
  const updates=matchesByRow.filter(x=>x.matches.length);
- const sameExamConflicts=rows.flatMap(row=>(existing||[]).filter(old=>old.student_id===row.student_id&&old.part_kind===row.part_kind&&old.exam_date===row.exam_date&&old.exam_name===row.exam_name&&old.source_filename!==row.source_filename));
- if(sameExamConflicts.length)throw Error('같은 학생·시험일·시험명·구분에 다른 PDF가 이미 등록되어 있습니다. 기존 성적을 보호하기 위해 중단했습니다.');
- if(updates.length){
-  const details=updates.map(({row,matches})=>`${students.find(s=>s.id===row.student_id)?.name||'학생'} · ${row.part_kind==='advanced'?'심화':'공통'}: ${matches.length}건 → ${row.report_month} 반영`).join('\n');
-  if(!confirm(`같은 원본 PDF로 저장된 기록이 있습니다.\n\n${details}\n\n기존 기록의 시험일·시험명·반영 월·점수·과정을 갱신할까요?\n동일 파일이 여러 번 저장된 경우 중복 기록은 별도 정리가 필요합니다.`))return;
- }
- let changed=0,inserted=0;
+ const deleteIds=new Set();
+ const plan=[];
  for(const {row,matches} of matchesByRow){
+  const target=(existing||[]).filter(old=>uniqueKey(old)===uniqueKey(row));
+  const foreign=target.filter(old=>old.source_filename!==row.source_filename);
+  if(foreign.length)throw Error('같은 학생·시험일·시험명·구분에 다른 PDF가 등록되어 있습니다. 기존 성적을 보호하기 위해 중단했습니다.');
   if(matches.length){
-   // 여러 건이 이미 중복 저장되어 있어도 임의로 삭제하지 않습니다.
-   for(const old of matches){const {error}=await client.from('assessment_parts').update(row).eq('id',old.id);if(error)throw error;changed++}
-  }else{const {error}=await client.from('assessment_parts').insert(row);if(error)throw error;inserted++}
+   // 목적지 키가 이미 있으면 그 행을 보존하여 갱신합니다.
+   const keeper=target[0]||matches[0];
+   for(const old of matches){if(old.id!==keeper.id)deleteIds.add(old.id)}
+   plan.push({row,keeper});
+  }else{
+   if(target.length)throw Error('동일 시험 키에 다른 기록이 있어 새 PDF를 저장할 수 없습니다.');
+   plan.push({row,keeper:null});
+  }
  }
- if($('ufStatus'))$('ufStatus').textContent=`저장 완료: 신규 ${inserted}건 / 기존 수정 ${changed}건.`+(changed>rows.length?' 동일 PDF의 기존 중복 기록은 삭제하지 않았으니 확인해 주세요.':'');
+ const changes=updates.map(({row,matches})=>`${students.find(s=>s.id===row.student_id)?.name||'학생'} · ${row.part_kind==='advanced'?'심화':'공통'}: 기존 ${matches.length}건 → ${row.report_month} 반영`).join('\n');
+ if(updates.length||deleteIds.size){
+  const extra=deleteIds.size?`\n\n고유키 충돌 방지를 위해 동일 원본 PDF의 중복 세부 기록 ${deleteIds.size}건을 삭제하고 대표 기록만 남깁니다.`:'';
+  if(!confirm(`기존 평가를 갱신합니다.\n\n${changes}${extra}\n\n계속할까요?`))return;
+ }
+ let changed=0,inserted=0,removed=0;
+ // 중복 제거 후 업데이트해야 assessment_parts_unique 충돌이 발생하지 않습니다.
+ // DB 변경은 개별 요청이므로 실패 시 부분 반영 가능성을 알립니다.
+ for(const id of deleteIds){const {error}=await client.from('assessment_parts').delete().eq('id',id);if(error)throw Error('중복 기록 정리 실패: '+error.message);removed++}
+ for(const {row,keeper} of plan){
+  if(keeper){const {error}=await client.from('assessment_parts').update(row).eq('id',keeper.id);if(error)throw error;changed++}
+  else{const {error}=await client.from('assessment_parts').insert(row);if(error)throw error;inserted++}
+ }
+ if($('ufStatus'))$('ufStatus').textContent=`저장 완료: 신규 ${inserted}건 / 기존 수정 ${changed}건 / 중복 정리 ${removed}건.`;
  }catch(e){alert('저장 실패: '+e.message);if($('ufStatus'))$('ufStatus').textContent='저장 실패: '+e.message}finally{unifiedState.busy=false;if($('ufSave'))$('ufSave').disabled=false}}
 async function mfLoadPdfJs(){if(window.pdfjsLib)return;await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=resolve;sc.onerror=()=>reject(Error('PDF 분석 라이브러리를 불러오지 못했습니다.'));document.head.appendChild(sc)});window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
 async function mfPageLines(doc,n){const page=await doc.getPage(n),content=await page.getTextContent();const items=content.items.filter(x=>x.str?.trim()).map(x=>({t:x.str.trim(),x:x.transform[4],y:x.transform[5]}));items.sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];for(const item of items){let line=lines.find(l=>Math.abs(l.y-item.y)<3);if(!line){line={y:item.y,items:[]};lines.push(line)}line.items.push(item)}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ').replace(/[\u0000-\u001f\u007f\u00a0]/g,' ').replace(/\s+/g,' ').trim())}
