@@ -1463,9 +1463,10 @@ async function drLoad(){
  if(lesson&&ids.length){const det=await client.from('daily_student_lesson_details').select('student_id,progress_text,next_homework').eq('lesson_id',lesson.id).in('student_id',ids);if(det.error)throw det.error;dailyReportState.details=Object.fromEntries((det.data||[]).map(v=>[v.student_id,v]));}
  dailyReportState.loaded=true;dailyReportState.memberIds=ids;
  const conflictNotice=duplicateDailyRecords.length?`<section class="panel"><p class="error">같은 날짜에 출결 기록이 중복된 학생 ${duplicateDailyRecords.length}명: ${esc(duplicateDailyRecords.map(([sid])=>members.find(m=>m.id===sid)?.name||sid).join(', '))}. 학습 기록에서 중복을 정리한 뒤 다시 불러와 주세요. 해당 학생의 출결·숙제는 임의로 선택하지 않으며 학부모 공개도 차단됩니다.</p></section>`:'';
- $('drBody').innerHTML=`${conflictNotice}<section class="panel"><h2>수업 진도·숙제 입력 방식</h2><p class="record-help">공통 내용과 학생별 내용을 함께 작성할 수 있습니다. 개별 내용을 입력하면 리포트에서 공통 내용 바로 아래에 이어 표시됩니다.</p><label>입력 방식<select id="drMode" onchange="drSetMode(this.value)"><option value="common">공통 + 필요한 학생만 개별 추가</option><option value="individual">학생별 개별 입력칸 모두 펼치기</option></select></label><div class="actions"><button class="secondary" type="button" onclick="drLoadPrevious()">지난 수업 내용 불러오기</button></div><div id="drPhraseBox" class="dr-phrase-box"><div class="dr-phrase-head">자주 쓰는 문구</div><div id="drPhraseList" class="dr-phrase-list"><p class="record-help">문구를 불러오는 중...</p></div><div class="dr-phrase-add"><textarea id="drPhraseNew" rows="2" placeholder="자주 쓰는 문구를 입력해 주세요"></textarea><button type="button" class="secondary" onclick="drPhraseAdd()">추가</button></div><p id="drPhraseMsg" class="record-help" role="status"></p></div><p id="drPreviousMsg" class="record-help">지난 수업 내용은 확인 후 선택적으로 적용됩니다. 기존 기록을 자동으로 덮어쓰지 않습니다.</p></section><section class="panel"><h2>반 공통 수업 내용</h2><p class="record-help">공통 진도·숙제를 기본값으로 사용합니다. 기존 출결·숙제 기록은 변경하지 않습니다.</p><div class="fields"><label>수업 진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label><label>추가 수업 내용 (선택)<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백 (선택)<textarea id="drCommon" rows="2">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 진도·숙제</h2><div id="drDetails"></div></section><section class="panel"><h2>학생별 피드백 · 백지TEST</h2><p class="record-help">백지TEST는 실시한 날에만 PASS/FAIL을 선택하세요. 미실시는 기존 결과를 새로 추가하지 않습니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id],test=(dailyReportState.tests[x.id]||[]).find(z=>z.test_date===date);return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미검사')}</div><div class="muted" style="color:#f2d18c">${drBookingNotices(x).map(n=>`${esc(n.label)} ${esc(n.status)}`).join(' · ')}</div></div><label>백지TEST<select data-dr-test="${esc(x.id)}"><option value="">미실시</option><option value="PASS" ${test?.result==='PASS'?'selected':''}>PASS</option><option value="FAIL" ${test?.result==='FAIL'?'selected':''}>FAIL</option></select></label><label>개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" onclick="drPreview('${esc(x.id)}')">미리보기</button><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p></section>`;
+ $('drBody').innerHTML=`${conflictNotice}<section class="panel"><h2>수업 진도·숙제 입력 방식</h2><p class="record-help">공통 내용과 학생별 내용을 함께 작성할 수 있습니다. 개별 내용을 입력하면 리포트에서 공통 내용 바로 아래에 이어 표시됩니다.</p><label>입력 방식<select id="drMode" onchange="drSetMode(this.value)"><option value="common">공통 + 필요한 학생만 개별 추가</option><option value="individual">학생별 개별 입력칸 모두 펼치기</option></select></label><div class="actions" style="align-items:end;flex-wrap:wrap"><label style="min-width:230px;flex:1">이전 수업 기록 선택<select id="drPreviousSelect"><option value="">최근 수업을 조회하는 중...</option></select></label><button class="secondary" type="button" onclick="drLoadPrevious()">선택한 수업 내용 불러오기</button></div><div id="drPhraseBox" class="dr-phrase-box"><div class="dr-phrase-head">자주 쓰는 문구</div><div id="drPhraseList" class="dr-phrase-list"><p class="record-help">문구를 불러오는 중...</p></div><div class="dr-phrase-add"><textarea id="drPhraseNew" rows="2" placeholder="자주 쓰는 문구를 입력해 주세요"></textarea><button type="button" class="secondary" onclick="drPhraseAdd()">추가</button></div><p id="drPhraseMsg" class="record-help" role="status"></p></div><p id="drPreviousMsg" class="record-help">지난 수업 내용은 확인 후 선택적으로 적용됩니다. 기존 기록을 자동으로 덮어쓰지 않습니다.</p></section><section class="panel"><h2>반 공통 수업 내용</h2><p class="record-help">공통 진도·숙제를 기본값으로 사용합니다. 기존 출결·숙제 기록은 변경하지 않습니다.</p><div class="fields"><label>수업 진도<textarea id="drProgress" rows="3">${esc(lesson?.progress_text||'')}</textarea></label><label>다음 수업 숙제<textarea id="drHomework" rows="3">${esc(lesson?.next_homework||'')}</textarea></label><label>추가 수업 내용 (선택)<textarea id="drContent" rows="3">${esc(lesson?.lesson_content||'')}</textarea></label></div><label style="margin-top:12px">공통 피드백 (선택)<textarea id="drCommon" rows="2">${esc(lesson?.common_feedback||'')}</textarea></label></section><section class="panel"><h2>학생별 진도·숙제</h2><div id="drDetails"></div></section><section class="panel"><h2>학생별 피드백 · 백지TEST</h2><p class="record-help">백지TEST는 실시한 날에만 PASS/FAIL을 선택하세요. 미실시는 기존 결과를 새로 추가하지 않습니다.</p>${members.map(x=>{const r=dailyReportState.records[x.id],test=(dailyReportState.tests[x.id]||[]).find(z=>z.test_date===date);return `<div class="record-row"><div class="record-name"><b>${esc(x.name)}</b><div class="muted">${esc(attendanceNames[r?.attendance]||'출결 미입력')} · 숙제 ${esc(r?.homework_grade||'미검사')}</div><div class="muted" style="color:#f2d18c">${drBookingNotices(x).map(n=>`${esc(n.label)} ${esc(n.status)}`).join(' · ')}</div></div><label>백지TEST<select data-dr-test="${esc(x.id)}"><option value="">미실시</option><option value="PASS" ${test?.result==='PASS'?'selected':''}>PASS</option><option value="FAIL" ${test?.result==='FAIL'?'selected':''}>FAIL</option></select></label><label>개별 피드백<textarea data-dr-student="${esc(x.id)}" rows="2" placeholder="특이사항이 있을 때만 입력">${esc(dailyReportState.feedback[x.id]||'')}</textarea></label><div style="grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" onclick="drPreview('${esc(x.id)}')">미리보기</button><button type="button" class="secondary" onclick="drDownloadOne('${esc(x.id)}')">${esc(x.name)} PNG 다운로드</button></div></div>`}).join('')||'<p class="muted">현재 소속 학생이 없습니다.</p>'}<div class="actions"><button class="primary" onclick="drSave()">일일 리포트 저장</button><button class="secondary" onclick="drDownloadAll()">반 전체 PNG ZIP 다운로드</button><button class="primary" onclick="drPublishAll()">이 수업 리포트 학부모 공개</button><button class="secondary" onclick="drUnpublishAll()">이 수업 공개 취소</button></div><p id="drMsg" role="status"></p></section>`;
  drSetMode(dailyReportState.entryMode);
  drPhraseLoad();
+ drListPrevious();
  }catch(e){$('drBody').innerHTML=`<section class="panel"><p class="error">조회 실패: ${esc(e.message)}. 백지TEST SQL 적용 및 접근 권한을 확인해 주세요.</p></section>`}
 }
 function drSetMode(mode){
@@ -1478,20 +1479,33 @@ function drSetMode(mode){
 }
 function drToggleCustom(id,enabled){const el=$('drDetail_'+id);if(el)el.classList.toggle('hide',!enabled)}
 function drStudentValue(studentId,key,commonId){const check=document.querySelector(`[data-dr-custom="${studentId}"]`);const el=document.querySelector(`[data-dr-${key}="${studentId}"]`);const common=($(commonId)?.value||'').trim();const individual=check?.checked?(el?.value||'').trim():'';return [common,individual].filter(Boolean).join('\n\n')}
-async function drLoadPrevious(){
- const cid=dailyReportState.classId,date=dailyReportState.date;if(!cid)return;
- const out=$('drPreviousMsg');out.textContent='이전 수업 조회 중...';
+async function drListPrevious(){
+ const sel=$('drPreviousSelect'),out=$('drPreviousMsg');if(!sel)return;
+ sel.innerHTML='<option value="">이전 수업 조회 중...</option>';
  try{
- const prev=await client.from('daily_class_lessons').select('id,lesson_date,progress_text,next_homework').eq('class_id',cid).lt('lesson_date',date).order('lesson_date',{ascending:false}).limit(1).maybeSingle();if(prev.error)throw prev.error;
- if(!prev.data){out.textContent='이 반의 이전 수업 기록이 없습니다.';return}
- const lesson=prev.data;const det=await client.from('daily_student_lesson_details').select('student_id,progress_text,next_homework').eq('lesson_id',lesson.id);if(det.error)throw det.error;
- const details=Object.fromEntries((det.data||[]).map(x=>[x.student_id,x]));
- const preview=`${lesson.lesson_date} 수업\n공통 진도: ${lesson.progress_text||'없음'}\n공통 숙제: ${lesson.next_homework||'없음'}\n학생별 개별 기록: ${(det.data||[]).length}명`;
- if(!confirm('이전 수업 내용을 오늘 입력칸으로 가져올까요?\n\n'+preview+'\n\n현재 입력 중인 진도·숙제는 바뀝니다. 저장 버튼을 누르기 전까지 DB에는 반영되지 않습니다.')){out.textContent='불러오기를 취소했습니다.';return}
- $('drProgress').value=lesson.progress_text||'';$('drHomework').value=lesson.next_homework||'';
- dailyReportState.details=details;$('drDetails').innerHTML='';drSetMode(dailyReportState.entryMode);
- out.textContent=lesson.lesson_date+' 수업 내용을 입력칸으로 불러왔습니다. 확인 후 저장해 주세요.';
- }catch(e){out.textContent='지난 수업 조회 실패: '+e.message}
+  const {data,error}=await client.from('daily_class_lessons').select('id,lesson_date').eq('class_id',dailyReportState.classId).lt('lesson_date',dailyReportState.date).order('lesson_date',{ascending:false}).limit(5);
+  if(error)throw error;
+  if(!data?.length){sel.innerHTML='<option value="">이전 수업 기록 없음</option>';return}
+  sel.innerHTML='<option value="">불러올 날짜 선택</option>'+data.map(r=>`<option value="${esc(r.id)}">${esc(r.lesson_date)} 수업</option>`).join('');
+  out.textContent='최근 5개 수업 중 원하는 날짜를 선택하세요. 현재 날짜·출결·숙제 등급·예약 상태는 변경되지 않습니다.';
+ }catch(e){sel.innerHTML='<option value="">조회 실패</option>';out.textContent='이전 수업 목록 조회 실패: '+e.message}
+}
+async function drLoadPrevious(){
+ const selected=$('drPreviousSelect')?.value,out=$('drPreviousMsg');
+ if(!selected){out.textContent='먼저 불러올 수업 날짜를 선택해 주세요.';return}
+ out.textContent='선택한 수업 내용을 조회하는 중...';
+ try{
+  const prev=await client.from('daily_class_lessons').select('id,class_id,lesson_date,progress_text,next_homework,lesson_content,common_feedback').eq('id',selected).eq('class_id',dailyReportState.classId).lt('lesson_date',dailyReportState.date).single();if(prev.error)throw prev.error;
+  const lesson=prev.data;const det=await client.from('daily_student_lesson_details').select('student_id,progress_text,next_homework').eq('lesson_id',lesson.id);if(det.error)throw det.error;
+  const validIds=new Set(dailyReportState.memberIds||[]);
+  const details=Object.fromEntries((det.data||[]).filter(x=>validIds.has(x.student_id)).map(x=>[x.student_id,x]));
+  const preview=`${lesson.lesson_date} 수업\n공통 진도: ${lesson.progress_text||'없음'}\n공통 숙제: ${lesson.next_homework||'없음'}\n학생별 개별 기록: ${Object.keys(details).length}명`;
+  if(!confirm('선택한 수업 내용을 현재 입력칸으로 가져올까요?\n\n'+preview+'\n\n현재 작성 중인 수업 내용·공통 피드백·학생별 진도와 숙제가 바뀝니다. 출결·숙제 등급·예약·백지TEST 결과는 변경하지 않습니다. 저장 전까지 DB에 반영되지 않습니다.')){out.textContent='불러오기를 취소했습니다.';return}
+  $('drProgress').value=lesson.progress_text||'';$('drHomework').value=lesson.next_homework||'';
+  $('drContent').value=lesson.lesson_content||'';$('drCommon').value=lesson.common_feedback||'';
+  dailyReportState.details=details;$('drDetails').innerHTML='';drSetMode(dailyReportState.entryMode);
+  out.textContent=lesson.lesson_date+' 수업 내용을 불러왔습니다. 확인 후 저장해 주세요.';
+ }catch(e){out.textContent='선택한 수업 조회 실패: '+e.message}
 }
 async function drSave(){
  if(!dailyReportState.loaded)return false;
@@ -1523,13 +1537,15 @@ function drWrap(ctx,str,x,y,maxWidth,lineHeight){for(const paragraph of String(s
 function drBookingNotices(student){
  const sid=student.id,rec=dailyReportState.records[sid]||{};
  const currentTest=(dailyReportState.tests[sid]||[]).find(t=>t.test_date===dailyReportState.date);
+ const tasks=dailyReportState.bookingTasks[sid]||[];
  const candidates=[];
- if(['B','C','D','E','F'].includes(rec.homework_grade))candidates.push({kind:'homework',date:dailyReportState.date,label:'숙제 보강'});
+ // 숙제 등급만으로 예약을 강제하지 않습니다. 학습 기록 관리에서 '예약 필요'로 생성한 작업만 안내합니다.
+ if(['B','C','D','E','F'].includes(rec.homework_grade)&&tasks.some(t=>t.kind==='homework'&&t.source_date===dailyReportState.date))candidates.push({kind:'homework',date:dailyReportState.date,label:'숙제 보강'});
  if(currentTest?.result==='FAIL')candidates.push({kind:'test',date:dailyReportState.date,label:'백지TEST 재시험'});
  return candidates.map(c=>{
-  const task=(dailyReportState.bookingTasks[sid]||[]).find(t=>t.kind===c.kind&&t.source_date===c.date);
+  const task=tasks.find(t=>t.kind===c.kind&&t.source_date===c.date);
   const booking=task?dailyReportState.bookingRows.find(b=>b.student_id===sid&&['booked','attended'].includes(b.status)&&Array.isArray(b.task_ids)&&b.task_ids.includes(task.id)):null;
-  return {...c,status:booking?'예약 완료':'예약 필요',when:booking?`${booking.book_date} ${String(booking.book_time).slice(0,5)}`:''};
+  return {...c,status:booking?'예약 완료':'예약 필요',when:booking?`${booking.book_date} ${String(booking.book_time).slice(0,5)}`:'',needsBooking:!booking};
  });
 }
 async function drEnsurePaperlogy(){
@@ -1637,7 +1653,7 @@ function drCanvas(student){
  if(feedback)textCard('개별 학습 피드백',[['선생님 피드백',feedback]]);
  const bookingNotices=drBookingNotices(student);
  if(bookingNotices.length){
-  const items=bookingNotices.map(n=>[n.label,`${n.status}${n.when?' · '+n.when:''}\n미완료 부분을 보완하고 선생님 확인을 받아야 학습 완료로 처리됩니다.`]);
+  const items=bookingNotices.map(n=>[n.label,`${n.status}${n.when?' · '+n.when:''}${n.needsBooking?'\n안내일로부터 3일 이내에 예약을 완료해 주세요. (보강 완료 기한이 아닌 예약 기한입니다.)':''}\n미완료 부분을 보완하고 선생님 확인을 받아야 학습 완료로 처리됩니다.`]);
   textCard('학습 보완 안내',items);
  }
 
