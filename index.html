@@ -1679,19 +1679,35 @@ function drCanvas(student){
   coords.forEach(p=>{const yy=bottom-p.v/100*(bottom-top);g.fillStyle='#83c9ff';g.beginPath();g.arc(p.x,yy,6,0,Math.PI*2);g.fill();g.textAlign='center';label(p.d,p.x,bottom+28,16,'#a8bdd3');g.textAlign='left'});
  }else label('아직 숙제 검사 기록이 없습니다.',75,chartY+123,20,'#a8bdd3');
  y+=chartH+15;
- // Hide empty whiteboard-test section entirely.
+ // Keep the original test and its latest retest together in one report card.
  if(tests.length){
-  const testY=y;round(48,testY,804,159,'#182333');label(sectionTitle('백지TEST 기록'),65,testY+36,23,'#fff',true);
-  const cellW=145,gap=12,start=70;
-  tests.forEach((t,i)=>{const x=start+i*(cellW+gap);round(x,testY+53,cellW,65,'#223044',12);g.textAlign='center';label(t.test_date.slice(5),x+cellW/2,testY+77,16,'#b6c5d8');label(t.result,x+cellW/2,testY+104,21,t.result==='PASS'?'#83d8b3':'#f2a6a6',true);g.textAlign='left'});
-  label(`최근 ${tests.length}회 중 ${tests.filter(t=>t.result==='PASS').length}회 PASS`,73,testY+144,17,'#a8bdd3');y+=174;
   const failed=tests.filter(t=>t.result==='FAIL').slice().reverse();
   let chosen=null;
-  for(const f of failed){const rows=(dailyReportState.retests[student.id]||[]).filter(r=>r.original_test_date===f.test_date).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));if(rows.length){chosen={original:f,rows};break}if(!chosen)chosen={original:f,rows:[]}}
-  if(chosen){const completed=chosen.rows.filter(r=>r.result==='PASS'||r.result==='FAIL');const latest=chosen.rows[chosen.rows.length-1];let message='다음 클리닉 재시험 예정',tone='#93c5fd';
-   if(latest){if(latest.result){message=latest.retest_date.slice(5).replace('-','/')+' 재시험('+completed.length+'회) '+latest.result;tone=latest.result==='PASS'?'#83d8b3':'#f2a6a6'}else{message=latest.retest_date.slice(5).replace('-','/')+(latest.retest_date>localDate()?' 재시험 예정':' 재시험 결과 미입력')}}
-   round(48,y,804,62,'#182333');g.strokeStyle='#344052';g.lineWidth=1;g.beginPath();g.moveTo(70,y+2);g.lineTo(830,y+2);g.stroke();label('↻  '+message,73,y+39,18,tone);y+=77;
+  for(const f of failed){
+   const rows=(dailyReportState.retests[student.id]||[]).filter(r=>r.original_test_date===f.test_date).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
+   if(rows.length){chosen={original:f,rows};break}
+   if(!chosen)chosen={original:f,rows:[]};
   }
+  let retestMessage='',retestTone='#93c5fd';
+  if(chosen){
+   const completed=chosen.rows.filter(r=>r.result==='PASS'||r.result==='FAIL');
+   const latest=chosen.rows[chosen.rows.length-1];
+   retestMessage='다음 클리닉 재시험 예정';
+   if(latest){
+    if(latest.result){retestMessage=latest.retest_date.slice(5).replace('-','/')+' 재시험('+completed.length+'회) '+latest.result;retestTone=latest.result==='PASS'?'#83d8b3':'#f2a6a6'}
+    else{retestMessage=latest.retest_date.slice(5).replace('-','/')+(latest.retest_date>localDate()?' 재시험 예정':' 재시험 결과 미입력')}
+   }
+  }
+  const testY=y, testCardH=chosen?213:159;
+  round(48,testY,804,testCardH,'#182333');label(sectionTitle('백지TEST 기록'),65,testY+36,23,'#fff',true);
+  const cellW=145,gap=12,start=70;
+  tests.forEach((t,i)=>{const x=start+i*(cellW+gap);round(x,testY+53,cellW,65,'#223044',12);g.textAlign='center';label(t.test_date.slice(5),x+cellW/2,testY+77,16,'#b6c5d8');label(t.result,x+cellW/2,testY+104,21,t.result==='PASS'?'#83d8b3':'#f2a6a6',true);g.textAlign='left'});
+  label(`최근 ${tests.length}회 중 ${tests.filter(t=>t.result==='PASS').length}회 PASS`,73,testY+144,17,'#a8bdd3');
+  if(chosen){
+   g.strokeStyle='#344052';g.lineWidth=1;g.beginPath();g.moveTo(70,testY+160);g.lineTo(830,testY+160);g.stroke();
+   label('↻  '+retestMessage,73,testY+194,18,retestTone);
+  }
+  y+=testCardH+15;
  }
  // Measure the wrapped original text before drawing each card. Do not rewrite lesson text.
  function textCard(title,items){
