@@ -1432,12 +1432,12 @@ function drRetestEditor(sid){
  const tests=dailyReportState.tests[sid]||[];
  const originals=tests.filter(t=>t.result==='FAIL').sort((a,b)=>b.test_date.localeCompare(a.test_date));
  if(!originals.length)return '<span class="muted">재시험: 최초 FAIL 기록 없음</span>';
- if(!dailyReportState.retestReady)return '<span class="muted">재시험 기록 테이블 설정이 필요합니다. 제공된 SQL을 먼저 실행해 주세요.</span>';
+ if(!dailyReportState.retestReady)return `<span class="error">재시험 기록 조회 실패: ${esc(dailyReportState.retestError||'알 수 없는 오류')} · Supabase 프로젝트/접근 권한을 확인해 주세요.</span>`;
  const options=originals.map(t=>`<option value="${esc(t.test_date)}">${esc(t.test_date)} 최초 FAIL</option>`).join('');
  const rows=(dailyReportState.retests[sid]||[]).filter(r=>originals.some(t=>t.test_date===r.original_test_date));
  return `<div class="record-help" style="margin-bottom:6px">백지TEST 재시험 · 최초 FAIL 기준으로 관리 (같은 날 여러 회 가능)</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>원시험<select data-retest-original="${esc(sid)}">${options}</select></label><label>재시험 날짜<input type="date" data-retest-date="${esc(sid)}" value="${esc(dailyReportState.date)}"></label><label>결과<select data-retest-result="${esc(sid)}"><option value="">예정 (미응시)</option><option value="PASS">PASS</option><option value="FAIL">FAIL</option></select></label><button type="button" class="secondary" onclick="drAddRetest('${esc(sid)}')">+ 재시험 추가</button></div><div style="margin-top:7px">${rows.map(r=>{const n=(dailyReportState.retests[sid]||[]).filter(v=>v.original_test_date===r.original_test_date&&v.result&& (v.created_at||'')<=(r.created_at||'')).length;return `<div class="muted" style="padding:3px 0">${esc(r.original_test_date)} → ${esc(r.retest_date)} ${r.result?'재시험('+n+'회) '+esc(r.result):'재시험 예정'} <button type="button" class="secondary" style="padding:3px 7px" onclick="drDeleteRetest('${esc(r.id)}','${esc(sid)}')">삭제</button></div>`}).join('')}</div>`;
 }
-function drRefreshRetestEditor(sid){const e=document.querySelector(`[data-dr-retests="${sid}"]`);if(e)e.innerHTML=drRetestEditor(sid)}
+function drRefreshRetestEditor(sid){const e=document.querySelector(`[data-dr-retests="${sid}"]`);if(e){const y=window.scrollY;e.innerHTML=drRetestEditor(sid);window.scrollTo({top:y,behavior:'instant'});}}
 async function drAddRetest(sid){
  if(!dailyReportState.retestReady){drMsg('재시험 테이블 SQL을 먼저 적용해 주세요.',true);return}
  const original=document.querySelector(`[data-retest-original="${sid}"]`)?.value;
@@ -1475,11 +1475,11 @@ async function drLoad(){
  dailyReportState.history={};for(const r of h.data||[])(dailyReportState.history[r.student_id]??=[]).push(r);
  dailyReportState.tests={};for(const r of t.data||[])(dailyReportState.tests[r.student_id]??=[]).push(r);
  // 재시험은 최초 백지TEST와 분리해 저장합니다. 테이블이 없는 경우 저장 기능을 비활성화합니다.
- dailyReportState.retests={};dailyReportState.retestReady=false;
+ dailyReportState.retests={};dailyReportState.retestReady=false;dailyReportState.retestError='';
  if(ids.length){
   const rr=await client.from('daily_white_test_retests').select('id,student_id,original_test_date,retest_date,result,created_at').in('student_id',ids).lte('original_test_date',date).order('created_at',{ascending:true}).limit(1000);
   if(!rr.error){dailyReportState.retestReady=true;for(const v of rr.data||[])(dailyReportState.retests[v.student_id]??=[]).push(v)}
-  else dailyReportState.retestError=rr.error.message;
+  else {dailyReportState.retestError=`${rr.error.message} (code: ${rr.error.code||'없음'})`;console.error('백지TEST 재시험 조회 오류',rr.error);}
  }
  // 학습 보완 예약 상태: 예약 테이블이 설치되지 않은 환경에서는 기본 안내만 표시합니다.
  dailyReportState.bookingTasks={};dailyReportState.bookingRows=[];
@@ -1541,6 +1541,8 @@ async function drLoadPrevious(){
 }
 async function drSave(){
  if(!dailyReportState.loaded)return false;
+ const savedScrollY=window.scrollY;
+ const keepScroll=()=>{window.scrollTo({top:savedScrollY,behavior:'instant'});requestAnimationFrame(()=>window.scrollTo({top:savedScrollY,behavior:'instant'}));};
  const cid=dailyReportState.classId,date=dailyReportState.date;
  const payload={class_id:cid,lesson_date:date,lesson_content:$('drContent').value,progress_text:$('drProgress').value,next_homework:$('drHomework').value,common_feedback:$('drCommon').value,updated_at:new Date().toISOString()};
  try{
@@ -1563,8 +1565,8 @@ async function drSave(){
  if(remove.length){const z=await client.from('daily_white_tests').delete().eq('test_date',date).in('student_id',remove.map(el=>el.dataset.drTest));if(z.error)throw z.error}
  for(const el of selections){const arr=(dailyReportState.tests[el.dataset.drTest]||[]).filter(t=>t.test_date!==date);if(el.value)arr.push({student_id:el.dataset.drTest,test_date:date,result:el.value});arr.sort((a,b)=>b.test_date.localeCompare(a.test_date));dailyReportState.tests[el.dataset.drTest]=arr}
  for(const el of selections)drRefreshRetestEditor(el.dataset.drTest);
- drMsg('저장 완료! 백지TEST 기록도 저장했습니다. 출결·숙제 원본은 변경하지 않았습니다.');return true;
- }catch(e){drMsg('저장 실패: '+e.message,true);return false}
+ drMsg('저장 완료! 백지TEST 기록도 저장했습니다. 출결·숙제 원본은 변경하지 않았습니다.');keepScroll();return true;
+ }catch(e){drMsg('저장 실패: '+e.message,true);keepScroll();return false}
 }
 function drWrap(ctx,str,x,y,maxWidth,lineHeight){for(const paragraph of String(str||'—').split('\n')){let line='';for(const ch of paragraph){if(ctx.measureText(line+ch).width>maxWidth&&line){ctx.fillText(line,x,y);y+=lineHeight;line=''}line+=ch}ctx.fillText(line||' ',x,y);y+=lineHeight}return y}
 function drBookingNotices(student){
