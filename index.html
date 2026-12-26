@@ -1564,6 +1564,26 @@ async function drSave(){
  const remove=selections.filter(el=>!el.value&&(dailyReportState.tests[el.dataset.drTest]||[]).some(t=>t.test_date===date));
  if(remove.length){const z=await client.from('daily_white_tests').delete().eq('test_date',date).in('student_id',remove.map(el=>el.dataset.drTest));if(z.error)throw z.error}
  for(const el of selections){const arr=(dailyReportState.tests[el.dataset.drTest]||[]).filter(t=>t.test_date!==date);if(el.value)arr.push({student_id:el.dataset.drTest,test_date:date,result:el.value});arr.sort((a,b)=>b.test_date.localeCompare(a.test_date));dailyReportState.tests[el.dataset.drTest]=arr}
+ // Save any selected retest results together with the daily report.
+ // Empty (scheduled) selections are not auto-created; use + 재시험 추가 for those.
+ const retestInputs=[...document.querySelectorAll('[data-retest-result]')];
+ for(const el of retestInputs){
+  const result=el.value;if(!result)continue;
+  const sid=el.dataset.retestResult;
+  const original=document.querySelector(`[data-retest-original="${sid}"]`)?.value;
+  const day=document.querySelector(`[data-retest-date="${sid}"]`)?.value;
+  if(!original||!day||day<original)throw new Error('재시험 날짜를 확인해 주세요.');
+  if(day>localDate())throw new Error('미래 날짜에는 PASS/FAIL을 미리 입력할 수 없습니다.');
+  const existing=dailyReportState.retests[sid]||[];
+  if(existing.some(v=>v.original_test_date===original&&v.retest_date===day&&v.result===result))continue;
+  if(existing.some(v=>v.original_test_date===original&&v.result==='PASS'))throw new Error('이미 PASS한 원시험입니다.');
+  const pending=existing.find(v=>v.original_test_date===original&&!v.result);
+  const q=pending
+   ?await client.from('daily_white_test_retests').update({retest_date:day,result}).eq('id',pending.id).select('id,student_id,original_test_date,retest_date,result,created_at').single()
+   :await client.from('daily_white_test_retests').insert({student_id:sid,original_test_date:original,retest_date:day,result}).select('id,student_id,original_test_date,retest_date,result,created_at').single();
+  if(q.error)throw new Error('재시험 저장 실패: '+q.error.message);
+  dailyReportState.retests[sid]=pending?existing.map(v=>v.id===pending.id?q.data:v):[...existing,q.data];
+ }
  for(const el of selections)drRefreshRetestEditor(el.dataset.drTest);
  drMsg('저장 완료! 백지TEST 기록도 저장했습니다. 출결·숙제 원본은 변경하지 않았습니다.');keepScroll();return true;
  }catch(e){drMsg('저장 실패: '+e.message,true);keepScroll();return false}
