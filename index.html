@@ -1478,7 +1478,7 @@ function drSetMode(mode){
  box.innerHTML=members.map(st=>{const d=dailyReportState.details[st.id]||{};const custom=dailyReportState.entryMode==='individual'||d.progress_text!==undefined||d.next_homework!==undefined;return `<div class="panel" style="margin:9px 0;padding:13px"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" style="width:auto" data-dr-custom="${esc(st.id)}" ${custom?'checked':''} onchange="drToggleCustom('${esc(st.id)}',this.checked)"> <b>${esc(st.name)}</b> · 개별 진도/숙제 추가</label><div id="drDetail_${esc(st.id)}" ${custom?'':'class="hide"'} style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px"><label>개별 진도<textarea rows="2" data-dr-progress="${esc(st.id)}" placeholder="공통 진도 아래에 추가할 내용 (선택)">${esc(d.progress_text||'')}</textarea></label><label>개별 숙제<textarea rows="2" data-dr-homework="${esc(st.id)}" placeholder="공통 숙제 아래에 추가할 내용 (선택)">${esc(d.next_homework||'')}</textarea></label></div></div>`}).join('')||'<p class="muted">학생이 없습니다.</p>';
 }
 function drToggleCustom(id,enabled){const el=$('drDetail_'+id);if(el)el.classList.toggle('hide',!enabled)}
-function drStudentValue(studentId,key,commonId){const check=document.querySelector(`[data-dr-custom="${studentId}"]`);const el=document.querySelector(`[data-dr-${key}="${studentId}"]`);const common=($(commonId)?.value||'').trim();const individual=check?.checked?(el?.value||'').trim():'';return [common,individual].filter(Boolean).join('\n\n')}
+function drStudentValue(studentId,key,commonId){const check=document.querySelector(`[data-dr-custom="${studentId}"]`);const el=document.querySelector(`[data-dr-${key}="${studentId}"]`);const common=($(commonId)?.value||'').trim();const individual=check?.checked?(el?.value||'').trim():'';return [common,individual].filter(Boolean).join('\n')}
 async function drListPrevious(){
  const sel=$('drPreviousSelect'),out=$('drPreviousMsg');if(!sel)return;
  sel.innerHTML='<option value="">이전 수업 조회 중...</option>';
@@ -1653,7 +1653,7 @@ function drCanvas(student){
  if(feedback)textCard('개별 학습 피드백',[['선생님 피드백',feedback]]);
  const bookingNotices=drBookingNotices(student);
  if(bookingNotices.length){
-  const items=bookingNotices.map(n=>[n.label,`${n.status}${n.when?' · '+n.when:''}${n.needsBooking?'\n안내일로부터 3일 이내에 예약을 완료해 주세요. (보강 완료 기한이 아닌 예약 기한입니다.)':''}\n미완료 부분을 보완하고 선생님 확인을 받아야 학습 완료로 처리됩니다.`]);
+  const items=bookingNotices.map(n=>[n.label,[`${n.status}${n.when?' · '+n.when:''}`,n.needsBooking?'안내일로부터 3일 이내에 예약을 완료해 주세요.':'',n.kind==='homework'?'미완료 숙제는 보완 후 선생님 확인을 받아 주세요.':''].filter(Boolean).join('\n')]);
   textCard('학습 보완 안내',items);
  }
 
